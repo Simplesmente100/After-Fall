@@ -71,3 +71,11 @@ Este repositório contém a fundação completa do projeto Unity 6 LTS + URP e o
 - [Relatório da Etapa 0 + Etapa 1](Docs/STAGE1_REPORT.md)
 - [Relatório da Etapa 2 (Sobrevivência Expandida)](Docs/STAGE2_REPORT.md)
 - [Relatório da Etapa 3 (Mundo Avançado)](Docs/STAGE3_REPORT.md)
+
+## Etapa 5 — Polimento & Release v1.0 (Concluída)
+- **Áudio Procedural** (`AudioClip.Create`: vento, contador Geiger, coleta, construção, combate, alertas e UI) sem dependências externas.
+- **Economia Cosmética 100% Visual (Zero Pay-to-Win)** com armário mobile e aplicação em tempo real no sobrevivente.
+- **Guarda Térmica Adaptativa Android** (`MobilePerformanceManager` + `ObjectPool<T>`) + badge opcional de FPS/RAM.
+- **Menu Principal & Menu de Pausa** com suspensão limpa do decaimento de sobrevivência.
+- **Automação v1.0:** Validador Pré-Build (`Menu 0`) + Build **APK Debug** (`Menu 3`) e **AAB Google Play Release** (`Menu 4`).
+- Guia completo de compilação: `Docs/RELEASE_GUIDE_V1.md` | Relatório: `Docs/STAGE5_REPORT.md`.

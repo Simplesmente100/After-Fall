@@ -1,21 +1,28 @@
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 namespace Afterfall.Editor
 {
     /// <summary>
-    /// One-click Android APK builder for Stage 1 Prototype.
-    /// Menu: Afterfall > 3. Build Android APK (Prototype)
+    /// One-click Android APK (Debug/Prototype) and AAB (Google Play Release v1.0) builder.
+    /// Uses Unity 6 LTS NamedBuildTarget.Android APIs cleanly.
     /// </summary>
     public static class AfterfallAndroidBuildTool
     {
         private const string OutputDir = "Builds/Android";
-        private const string OutputApk = OutputDir + "/Afterfall_Prototype.apk";
+        private const string OutputApk = OutputDir + "/Afterfall_v1.0_Debug.apk";
+        private const string OutputAab = OutputDir + "/Afterfall_v1.0_Release.aab";
 
-        [MenuItem("Afterfall/3. Build Android APK (Prototype)", priority = 30)]
-        public static void BuildAndroidApk()
+        [MenuItem("Afterfall/3. Build Android APK (Debug / Prototype)", priority = 30)]
+        public static void BuildAndroidApk() => BuildAndroid(isAppBundle: false, OutputApk);
+
+        [MenuItem("Afterfall/4. Build Android AAB (Google Play Release)", priority = 40)]
+        public static void BuildAndroidAabRelease() => BuildAndroid(isAppBundle: true, OutputAab);
+
+        private static void BuildAndroid(bool isAppBundle, string outputPath)
         {
             if (!File.Exists(AfterfallPrototypeSceneBuilder.PrototypeScenePath))
             {
@@ -39,33 +46,43 @@ namespace Afterfall.Editor
                 }
             }
 
+            PlayerSettings.bundleVersion = "1.0.0";
+            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.stripEngineCode = true;
+
             Directory.CreateDirectory(OutputDir);
-            EditorUserBuildSettings.buildAppBundle = false;
+            EditorUserBuildSettings.buildAppBundle = isAppBundle;
 
             var options = new BuildPlayerOptions
             {
                 scenes = new[] { AfterfallPrototypeSceneBuilder.PrototypeScenePath },
-                locationPathName = OutputApk,
+                locationPathName = outputPath,
                 target = BuildTarget.Android,
-                options = BuildOptions.None
+                options = isAppBundle ? BuildOptions.None : BuildOptions.Development
             };
 
             BuildReport report = BuildPipeline.BuildPlayer(options);
+            string kind = isAppBundle ? "AAB (Release)" : "APK (Debug)";
             if (report.summary.result == BuildResult.Succeeded)
             {
-                string fullPath = Path.GetFullPath(OutputApk);
-                Debug.Log($"[Afterfall] Android APK built successfully: {fullPath} ({report.summary.totalSize / (1024f * 1024f):0.0} MB)");
+                string fullPath = Path.GetFullPath(outputPath);
+                Debug.Log($"[Afterfall] Android {kind} built successfully: {fullPath} ({report.summary.totalSize / (1024f * 1024f):0.0} MB)");
                 EditorUtility.DisplayDialog(
-                    "APK Gerado com Sucesso",
-                    $"Arquivo gerado em:\n{fullPath}\n\nTransfira para seu Android e instale para testar.",
+                    $"{kind} Gerado com Sucesso",
+                    $"Arquivo v1.0 gerado em:
+{fullPath}
+Tamanho: {report.summary.totalSize / (1024f * 1024f):0.0} MB",
                     "OK");
             }
             else
             {
-                Debug.LogError($"[Afterfall] Android APK build failed: {report.summary.result}");
+                Debug.LogError($"[Afterfall] Android {kind} build failed: {report.summary.result}");
                 EditorUtility.DisplayDialog(
-                    "Falha ao Gerar APK",
-                    $"Resultado: {report.summary.result}\nVerifique o Console do Unity para detalhes.",
+                    $"Falha ao Gerar {kind}",
+                    $"Resultado: {report.summary.result}
+Verifique o Console do Unity para detalhes.",
                     "OK");
             }
         }

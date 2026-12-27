@@ -20,6 +20,8 @@ namespace Afterfall.UI
         [SerializeField] private TechTreeUI techTreeUI;
         [SerializeField] private TradeUI tradeUI;
         [SerializeField] private MultiplayerUI multiplayerUI;
+        [SerializeField] private CosmeticStoreUI cosmeticStoreUI;
+        [SerializeField] private PauseMenuUI pauseMenuUI;
         [SerializeField] private GraphicsSettingsUI graphicsSettingsUI;
         [SerializeField] private GameManager gameManager;
 
@@ -36,6 +38,7 @@ namespace Afterfall.UI
         [SerializeField] private Button buildButton;
         [SerializeField] private Button techButton;
         [SerializeField] private Button multiplayerButton;
+        [SerializeField] private Button menuButton;
         [SerializeField] private Button saveButton;
         [SerializeField] private Button graphicsButton;
         [SerializeField] private Button cameraToggleButton;
@@ -54,6 +57,8 @@ namespace Afterfall.UI
             TechTreeUI techUi,
             TradeUI tradeUi,
             MultiplayerUI multiUi,
+            CosmeticStoreUI cosmUi,
+            PauseMenuUI pauseUi,
             GraphicsSettingsUI gfxUi,
             GameManager manager,
             Button sprintBtn,
@@ -66,6 +71,7 @@ namespace Afterfall.UI
             Button buildBtn,
             Button techBtn,
             Button multiBtn,
+            Button menuBtn,
             Button saveBtn,
             Button gfxBtn,
             Button camBtn,
@@ -81,6 +87,8 @@ namespace Afterfall.UI
             techTreeUI = techUi;
             tradeUI = tradeUi;
             multiplayerUI = multiUi;
+            cosmeticStoreUI = cosmUi;
+            pauseMenuUI = pauseUi;
             graphicsSettingsUI = gfxUi;
             gameManager = manager;
             sprintButton = sprintBtn;
@@ -93,6 +101,7 @@ namespace Afterfall.UI
             buildButton = buildBtn;
             techButton = techBtn;
             multiplayerButton = multiBtn;
+            menuButton = menuBtn;
             saveButton = saveBtn;
             graphicsButton = gfxBtn;
             cameraToggleButton = camBtn;
@@ -130,6 +139,9 @@ namespace Afterfall.UI
             if (multiplayerButton != null && multiplayerUI != null)
                 multiplayerButton.onClick.AddListener(() => { CloseOtherPanels(exceptMultiplayer: true); multiplayerUI.TogglePanel(); SyncModalState(); });
 
+            if (menuButton != null && pauseMenuUI != null)
+                menuButton.onClick.AddListener(() => { CloseOtherPanels(exceptPause: true); pauseMenuUI.TogglePanel(); SyncModalState(); });
+
             if (saveButton != null && gameManager != null)
                 saveButton.onClick.AddListener(() => gameManager.SaveCurrentWorld());
 
@@ -150,6 +162,7 @@ namespace Afterfall.UI
             bool exceptBuilding = false,
             bool exceptTech = false,
             bool exceptMultiplayer = false,
+            bool exceptPause = false,
             bool exceptGraphics = false)
         {
             if (!exceptInventory && inventoryUI != null) inventoryUI.ClosePanel();
@@ -157,6 +170,8 @@ namespace Afterfall.UI
             if (!exceptBuilding && buildingUI != null) buildingUI.ClosePanel();
             if (!exceptTech && techTreeUI != null) techTreeUI.ClosePanel();
             if (!exceptMultiplayer && multiplayerUI != null) multiplayerUI.ClosePanel();
+            if (cosmeticStoreUI != null && cosmeticStoreUI.IsOpen) cosmeticStoreUI.ClosePanel();
+            if (!exceptPause && pauseMenuUI != null && pauseMenuUI.IsOpen) pauseMenuUI.ClosePanel();
             if (tradeUI != null && tradeUI.IsOpen) tradeUI.ClosePanel();
             if (!exceptGraphics && graphicsSettingsUI != null && graphicsSettingsUI.IsOpen) graphicsSettingsUI.TogglePanel();
         }
@@ -170,6 +185,8 @@ namespace Afterfall.UI
                 (techTreeUI != null && techTreeUI.IsOpen) ||
                 (tradeUI != null && tradeUI.IsOpen) ||
                 (multiplayerUI != null && multiplayerUI.IsOpen) ||
+                (cosmeticStoreUI != null && cosmeticStoreUI.IsOpen) ||
+                (pauseMenuUI != null && pauseMenuUI.IsOpen) ||
                 (graphicsSettingsUI != null && graphicsSettingsUI.IsOpen);
             inputState.SetModalBlocked(modalOpen);
         }

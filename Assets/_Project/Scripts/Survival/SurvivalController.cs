@@ -36,6 +36,7 @@ namespace Afterfall.Survival
         public float CurrentRadiationExposure => _zoneRadiationExposure + _weatherRadiationExposure + _biomeRadiationExposure;
         public float CurrentHealth => Model.Health;
         public bool IsAlive => !Model.IsDead;
+        public bool IsPaused { get; set; }
 
         private void Awake()
         {
@@ -83,7 +84,7 @@ namespace Afterfall.Survival
         private void Update()
         {
             EnsureInitialized();
-            if (_model.IsDead) return;
+            if (_model.IsDead || IsPaused) return;
 
             _model.Tick(Time.deltaTime, _isSprinting, AmbientTemperatureCelsius, CurrentRadiationExposure);
 

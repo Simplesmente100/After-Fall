@@ -328,4 +328,38 @@ namespace Afterfall.Core
             Message = message ?? string.Empty;
         }
     }
+
+    // Stage 5: Cosmetics, Pause/Menu & Adaptive Performance Events
+    public readonly struct CosmeticEquippedEvent
+    {
+        public readonly string CosmeticId;
+        public readonly string DisplayNamePtBr;
+        public CosmeticEquippedEvent(string cosmeticId, string displayNamePtBr)
+        {
+            CosmeticId = cosmeticId ?? string.Empty;
+            DisplayNamePtBr = displayNamePtBr ?? string.Empty;
+        }
+    }
+
+    public readonly struct GamePauseStateChangedEvent
+    {
+        public readonly bool IsPaused;
+        public readonly bool IsMainMenu;
+        public GamePauseStateChangedEvent(bool isPaused, bool isMainMenu)
+        {
+            IsPaused = isPaused;
+            IsMainMenu = isMainMenu;
+        }
+    }
+
+    public readonly struct PerformanceTierChangedEvent
+    {
+        public readonly AdaptiveThermalTier Tier;
+        public readonly float AverageFps;
+        public PerformanceTierChangedEvent(AdaptiveThermalTier tier, float averageFps)
+        {
+            Tier = tier;
+            AverageFps = averageFps;
+        }
+    }
 }

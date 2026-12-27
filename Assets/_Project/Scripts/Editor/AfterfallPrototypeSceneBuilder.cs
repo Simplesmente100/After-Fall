@@ -32,6 +32,8 @@ using Afterfall.Survival;
 using Afterfall.UI;
 using Afterfall.Vehicles;
 using Afterfall.Weather;
+using Afterfall.Audio;
+using Afterfall.Economy;
 using Afterfall.Multiplayer;
 using Afterfall.World;
 
@@ -186,6 +188,9 @@ namespace Afterfall.Editor
             var systemsGo = new GameObject("Afterfall_Systems");
             var gameManager = systemsGo.AddComponent<GameManager>();
             var mpSession = systemsGo.AddComponent<MultiplayerSessionController>();
+            systemsGo.AddComponent<ProceduralAudioService>();
+            var cosmeticCatalog = systemsGo.AddComponent<CosmeticCatalogService>();
+            var perfManager = systemsGo.AddComponent<MobilePerformanceManager>();
             var dayNight = systemsGo.AddComponent<DayNightCycle>();
             dayNight.SetSunLight(sun);
             var weather = systemsGo.AddComponent<DynamicWeatherManager>();
@@ -328,6 +333,7 @@ namespace Afterfall.Editor
             backpack.transform.localScale = new Vector3(0.45f, 0.55f, 0.25f);
             Object.DestroyImmediate(backpack.GetComponent<Collider>());
             backpack.GetComponent<Renderer>().sharedMaterial = matPack;
+            cosmeticCatalog.Configure(body.GetComponent<Renderer>(), backpack.GetComponent<Renderer>());
 
             var mobileInput = playerGo.AddComponent<MobileInputState>();
             var survival = playerGo.AddComponent<SurvivalController>();
@@ -365,10 +371,10 @@ namespace Afterfall.Editor
             gameManager.ConfigureReferences(
                 tpController, survival, inventory, buildingController,
                 powerGrid, techTree, communityManager, worldEventManager, biomeGen,
-                dayNight, weather, chunkManager, saveManager, mpSession);
+                dayNight, weather, chunkManager, saveManager, mpSession, cosmeticCatalog);
 
             // 8. Android Landscape Mobile HUD Canvas + EventSystem
-            BuildMobileCanvas(mobileInput, tpCam, survival, inventory, crafting, buildingController, techTree, communityManager, mpSession, gameManager);
+            BuildMobileCanvas(mobileInput, tpCam, survival, inventory, crafting, buildingController, techTree, communityManager, mpSession, cosmeticCatalog, perfManager, gameManager);
             BuildEventSystem();
 
             // 9. Save Scene & Register in Build Settings
@@ -378,9 +384,9 @@ namespace Afterfall.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[Afterfall] Playable Stage 4 Prototype generated at {PrototypeScenePath}");
+            Debug.Log($"[Afterfall] Playable Stage 5 v1.0 Release Scene generated at {PrototypeScenePath}");
             EditorUtility.DisplayDialog(
-                "AFTERFALL — Protótipo Etapa 4 Gerado",
+                "AFTERFALL v1.0 — Cena Completa Gerada",
                 "Cena jogável 3D completa (Etapas 1 + 2 + 3: Energia Elétrica, Árvore Tecnológica, Veículos, NPCs/Comércio, Eventos Mundiais e Biomas Procedurais) gerada com sucesso!\n\n" +
                 "• Play no Editor: WASD + Mouse Direito + E (Interagir/Dirigir/Negociar) + F (Atacar)\n" +
                 "• Build Android: execute 'Afterfall > 3. Build Android APK (Prototype)'.",
@@ -397,6 +403,8 @@ namespace Afterfall.Editor
             TechTreeController techTree,
             CommunityManager community,
             MultiplayerSessionController mpSession,
+            CosmeticCatalogService cosmeticCatalog,
+            MobilePerformanceManager perfManager,
             GameManager gameManager)
         {
             Font font = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -460,6 +468,9 @@ namespace Afterfall.Editor
             var buildBtn = CreateHudButton(canvasGo.transform, "BtnBuild", "CONSTRUIR", new Vector2(1f, 1f), new Vector2(-95f, -112f), new Vector2(145f, 52f), new Color(0.46f, 0.32f, 0.16f, 0.90f), font);
             var techBtn = CreateHudButton(canvasGo.transform, "BtnTech", "TECNOLOGIA", new Vector2(1f, 1f), new Vector2(-250f, -112f), new Vector2(145f, 52f), new Color(0.20f, 0.36f, 0.52f, 0.90f), font);
             var multiBtn = CreateHudButton(canvasGo.transform, "BtnMulti", "MULTI", new Vector2(1f, 1f), new Vector2(-405f, -112f), new Vector2(120f, 52f), new Color(0.32f, 0.24f, 0.52f, 0.90f), font);
+            var menuBtn = CreateHudButton(canvasGo.transform, "BtnMenu", "MENU", new Vector2(1f, 1f), new Vector2(-250f, -172f), new Vector2(120f, 48f), new Color(0.24f, 0.26f, 0.30f, 0.90f), font);
+            var fpsBadge = CreateLabel(canvasGo.transform, "FpsBadge", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -216f), new Vector2(300f, 26f), font, 14, TextAnchor.MiddleLeft, new Color(0.75f, 1f, 0.75f));
+            perfManager.Configure(fpsBadge);
             var saveBtn = CreateHudButton(canvasGo.transform, "BtnSave", "SALVAR", new Vector2(1f, 1f), new Vector2(-95f, -172f), new Vector2(145f, 48f), new Color(0.2f, 0.42f, 0.32f, 0.88f), font);
             var gfxBtn = CreateHudButton(canvasGo.transform, "BtnGraphics", "GRÁFICOS", new Vector2(1f, 1f), new Vector2(-250f, -172f), new Vector2(145f, 48f), new Color(0.28f, 0.24f, 0.34f, 0.88f), font);
             var camBtn = CreateHudButton(canvasGo.transform, "BtnCam", "1ª/3ª PESSOA", new Vector2(1f, 1f), new Vector2(-172f, -228f), new Vector2(300f, 44f), new Color(0.22f, 0.22f, 0.26f, 0.85f), font);
@@ -519,7 +530,11 @@ namespace Afterfall.Editor
             buildUi.Configure(buildPanel.gameObject, buildListGo.transform, buildHeader, bRotBtn, bSnapBtn, bPlaceBtn, bCancelBtn, building, inventory);
             buildPanel.gameObject.SetActive(false);
 
-            var gfxPanel = CreatePanel(canvasGo.transform, "GraphicsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 260f), new Color(0.08f, 0.1f, 0.13f, 0.94f));
+            var cosmPanel = CreateOverlayPanel(canvasGo.transform, "CosmeticStorePanel", "ARMÁRIO COSMÉTICO (ZERO PAY-TO-WIN)", font, out Text cosmHeader, out Transform cosmList);
+            var cosmUi = canvasGo.AddComponent<CosmeticStoreUI>();
+            cosmUi.Configure(cosmPanel, cosmHeader, cosmList, cosmeticCatalog);
+
+            var gfxPanel = CreatePanel(canvasGo.transform, "GraphicsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620f, 380f), new Color(0.08f, 0.1f, 0.13f, 0.94f));
             var gfxTitle = CreateLabel(gfxPanel, "Title", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(520f, 40f), font, 22, TextAnchor.MiddleCenter, Color.white);
             gfxTitle.text = "PERFIL GRÁFICO ANDROID";
             var gfxActiveLbl = CreateLabel(gfxPanel, "ActiveLabel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(520f, 34f), font, 18, TextAnchor.MiddleCenter, new Color(0.8f, 0.95f, 0.8f));
@@ -527,7 +542,13 @@ namespace Afterfall.Editor
             var medBtn = CreateHudButton(gfxPanel, "BtnMed", "MÉDIO", new Vector2(0.5f, 0f), new Vector2(0f, 65f), new Vector2(145f, 62f), new Color(0.24f, 0.46f, 0.62f, 0.95f), font);
             var highBtn = CreateHudButton(gfxPanel, "BtnHigh", "ALTO", new Vector2(0.5f, 0f), new Vector2(170f, 65f), new Vector2(145f, 62f), new Color(0.52f, 0.32f, 0.58f, 0.95f), font);
             var gfxUi = canvasGo.AddComponent<GraphicsSettingsUI>();
+            var masterVolSlider = CreateVitalBar(gfxPanel, "Vol. Geral", 3, new Color(0.32f, 0.65f, 0.85f), font);
+            masterVolSlider.interactable = true;
+            var muteBtn = CreateHudButton(gfxPanel, "BtnMuteAudio", "ÁUDIO: ATIVO", new Vector2(0.5f, 0f), new Vector2(-190f, 140f), new Vector2(175f, 44f), new Color(0.26f, 0.36f, 0.44f, 0.95f), font);
+            var adaptiveBtn = CreateHudButton(gfxPanel, "BtnAdaptivePerf", "ADAPTATIVO: ON", new Vector2(0.5f, 0f), new Vector2(0f, 140f), new Vector2(180f, 44f), new Color(0.26f, 0.44f, 0.36f, 0.95f), font);
+            var fpsToggleBtn = CreateHudButton(gfxPanel, "BtnFpsHud", "FPS HUD: OFF", new Vector2(0.5f, 0f), new Vector2(190f, 140f), new Vector2(175f, 44f), new Color(0.34f, 0.34f, 0.42f, 0.95f), font);
             gfxUi.Configure(gfxPanel.gameObject, gfxActiveLbl);
+            gfxUi.ConfigureStage5Controls(masterVolSlider, muteBtn, adaptiveBtn, fpsToggleBtn);
             gfxPanel.gameObject.SetActive(false);
 
             var deathPanel = CreatePanel(canvasGo.transform, "DeathScreenPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 400f), new Color(0.14f, 0.04f, 0.04f, 0.95f));
@@ -537,11 +558,38 @@ namespace Afterfall.Editor
             deathUi.Configure(deathPanel.gameObject, deathSummary, respawnBtn, gameManager);
             deathPanel.gameObject.SetActive(false);
 
+            // Main Menu & Pause Menu Overlays (Stage 5)
+            var mainMenuPanel = CreatePanel(canvasGo.transform, "MainMenuPanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.05f, 0.06f, 0.08f, 0.96f));
+            var mmTitle = CreateLabel(mainMenuPanel, "Title", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -120f), new Vector2(900f, 80f), font, 46, TextAnchor.MiddleCenter, new Color(0.95f, 0.72f, 0.36f));
+            mmTitle.text = "AFTERFALL — SOBREVIVA AO FIM";
+            var mmSub = CreateLabel(mainMenuPanel, "Subtitle", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -182f), new Vector2(820f, 40f), font, 20, TextAnchor.MiddleCenter, new Color(0.82f, 0.85f, 0.88f));
+            mmSub.text = "v1.0  |  Sobrevivência 3D Pós-Apocalíptica  |  Solo • Competitivo PvP • Cooperativo PvE";
+            var mmContBtn = CreateHudButton(mainMenuPanel, "BtnMMContinue", "CONTINUAR", new Vector2(0.5f, 0.5f), new Vector2(0f, 80f), new Vector2(360f, 56f), new Color(0.22f, 0.52f, 0.32f), font);
+            var mmSoloBtn = CreateHudButton(mainMenuPanel, "BtnMMSolo", "NOVO JOGO — SOLO", new Vector2(0.5f, 0.5f), new Vector2(0f, 14f), new Vector2(360f, 56f), new Color(0.24f, 0.42f, 0.56f), font);
+            var mmMultiBtn = CreateHudButton(mainMenuPanel, "BtnMMMulti", "MULTIPLAYER (PvP / PvE)", new Vector2(0.5f, 0.5f), new Vector2(0f, -52f), new Vector2(360f, 56f), new Color(0.46f, 0.28f, 0.52f), font);
+            var mmCosmBtn = CreateHudButton(mainMenuPanel, "BtnMMCosm", "COSMÉTICOS", new Vector2(0.5f, 0.5f), new Vector2(-115f, -122f), new Vector2(170f, 48f), new Color(0.52f, 0.38f, 0.18f), font);
+            var mmSetBtn = CreateHudButton(mainMenuPanel, "BtnMMSettings", "CONFIGURAÇÕES", new Vector2(0.5f, 0.5f), new Vector2(115f, -122f), new Vector2(170f, 48f), new Color(0.30f, 0.34f, 0.40f), font);
+            var mmQuitBtn = CreateHudButton(mainMenuPanel, "BtnMMQuit", "SAIR", new Vector2(0.5f, 0.5f), new Vector2(0f, -188f), new Vector2(220f, 46f), new Color(0.56f, 0.20f, 0.20f), font);
+            var mainMenuUi = canvasGo.AddComponent<MainMenuUI>();
+            mainMenuUi.Configure(mainMenuPanel.gameObject, mmContBtn, mmSoloBtn, mmMultiBtn, mmCosmBtn, mmSetBtn, mmQuitBtn, input, survival, multiUi, cosmUi, gfxUi, gameManager);
+
+            var pausePanel = CreatePanel(canvasGo.transform, "PauseMenuPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(440f, 420f), new Color(0.08f, 0.10f, 0.13f, 0.96f));
+            var pmTitle = CreateLabel(pausePanel, "Title", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(380f, 44f), font, 26, TextAnchor.MiddleCenter, Color.white);
+            pmTitle.text = "JOGO PAUSADO";
+            var pmResume = CreateHudButton(pausePanel, "BtnPMResume", "RETOMAR", new Vector2(0.5f, 0.5f), new Vector2(0f, 92f), new Vector2(300f, 50f), new Color(0.22f, 0.52f, 0.32f), font);
+            var pmSave = CreateHudButton(pausePanel, "BtnPMSave", "SALVAR AGORA", new Vector2(0.5f, 0.5f), new Vector2(0f, 32f), new Vector2(300f, 50f), new Color(0.24f, 0.44f, 0.56f), font);
+            var pmCosm = CreateHudButton(pausePanel, "BtnPMCosm", "COSMÉTICOS", new Vector2(0.5f, 0.5f), new Vector2(0f, -28f), new Vector2(300f, 50f), new Color(0.52f, 0.38f, 0.18f), font);
+            var pmSet = CreateHudButton(pausePanel, "BtnPMSet", "GRÁFICOS & ÁUDIO", new Vector2(0.5f, 0.5f), new Vector2(0f, -88f), new Vector2(300f, 50f), new Color(0.32f, 0.36f, 0.42f), font);
+            var pmMain = CreateHudButton(pausePanel, "BtnPMMain", "MENU PRINCIPAL", new Vector2(0.5f, 0.5f), new Vector2(0f, -148f), new Vector2(300f, 50f), new Color(0.56f, 0.22f, 0.22f), font);
+            var pauseUi = canvasGo.AddComponent<PauseMenuUI>();
+            pauseUi.Configure(pausePanel.gameObject, pmResume, pmSave, pmCosm, pmSet, pmMain, input, survival, cosmUi, gfxUi, mainMenuUi, gameManager);
+            pausePanel.gameObject.SetActive(false);
+
             var binder = canvasGo.AddComponent<MobileHudBinder>();
             binder.Configure(
-                input, tpCam, invUi, craftUi, buildUi, techUi, tradeUi, multiUi, gfxUi, gameManager,
+                input, tpCam, invUi, craftUi, buildUi, techUi, tradeUi, multiUi, cosmUi, pauseUi, gfxUi, gameManager,
                 sprintBtn, crouchBtn, jumpBtn, interactBtn, attackBtn,
-                invBtn, craftBtn, buildBtn, techBtn, multiBtn, saveBtn, gfxBtn, camBtn,
+                invBtn, craftBtn, buildBtn, techBtn, multiBtn, menuBtn, saveBtn, gfxBtn, camBtn,
                 lowBtn, medBtn, highBtn);
         }
 

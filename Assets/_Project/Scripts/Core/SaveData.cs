@@ -30,7 +30,7 @@ namespace Afterfall.Core
     [Serializable]
     public sealed class SaveData
     {
-        public int SchemaVersion = 4;
+        public int SchemaVersion = 5;
         public int WorldSeed = 20260401;
         public GameMode Mode = GameMode.SoloLastSurvivor;
         public int CurrentLifeNumber = 1;
@@ -53,9 +53,15 @@ namespace Afterfall.Core
         public List<WorldEventRecord> ActiveWorldEvents = new List<WorldEventRecord>();
 
         // Stage 4 Persistence
-        public string LastServerId = string.Empty;
+        public string LastServerId = "solo_local";
         public string AllianceId = string.Empty;
         public long LastCloudBackupUtcTicks;
+
+        // Stage 5 Persistence (Cosmetics)
+        public List<string> OwnedCosmeticIds = new List<string>();
+        public string EquippedOutfitId = "outfit_survivor_default";
+        public string EquippedAccentId = "accent_pack_default";
+        public int CosmeticTokens = 150;
 
         public long SavedAtUtcTicks;
         public string SavedAtUtc;

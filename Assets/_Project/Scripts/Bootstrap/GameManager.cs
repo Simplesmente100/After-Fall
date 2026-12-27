@@ -8,6 +8,7 @@ using Afterfall.Electricity;
 using Afterfall.Events;
 using Afterfall.Farming;
 using Afterfall.Inventory;
+using Afterfall.Economy;
 using Afterfall.Multiplayer;
 using Afterfall.Persistence;
 using Afterfall.Player;
@@ -45,6 +46,7 @@ namespace Afterfall.Bootstrap
         [SerializeField] private WorldChunkManager chunkManager;
         [SerializeField] private JsonSaveManager saveManager;
         [SerializeField] private MultiplayerSessionController multiplayerSession;
+        [SerializeField] private CosmeticCatalogService cosmeticCatalog;
 
         private readonly List<LegacyDeathMarker> _legacyMarkers = new List<LegacyDeathMarker>();
         private long _lastCloudBackupUtcTicks;
@@ -68,7 +70,8 @@ namespace Afterfall.Bootstrap
             DynamicWeatherManager weather,
             WorldChunkManager chunks,
             JsonSaveManager persistence,
-            MultiplayerSessionController mpSession = null)
+            MultiplayerSessionController mpSession = null,
+            CosmeticCatalogService cosmetics = null)
         {
             playerController = player;
             survivalController = survival;
@@ -84,6 +87,7 @@ namespace Afterfall.Bootstrap
             chunkManager = chunks;
             saveManager = persistence;
             multiplayerSession = mpSession;
+            cosmeticCatalog = cosmetics;
         }
 
         private void Awake()
@@ -150,12 +154,16 @@ namespace Afterfall.Bootstrap
 
             var data = new SaveData
             {
-                SchemaVersion = 4,
+                SchemaVersion = 5,
                 WorldSeed = worldSeed,
                 Mode = multiplayerSession != null ? multiplayerSession.ActiveMode : gameMode,
                 LastServerId = multiplayerSession != null ? multiplayerSession.ActiveServerId : "solo_local",
                 AllianceId = multiplayerSession != null ? multiplayerSession.AllianceId : string.Empty,
                 LastCloudBackupUtcTicks = _lastCloudBackupUtcTicks,
+                OwnedCosmeticIds = cosmeticCatalog != null ? cosmeticCatalog.Model.CaptureOwnedIds() : new List<string>(),
+                EquippedOutfitId = cosmeticCatalog != null ? cosmeticCatalog.Model.EquippedOutfitId : "outfit_survivor_default",
+                EquippedAccentId = cosmeticCatalog != null ? cosmeticCatalog.Model.EquippedAccentId : "accent_pack_default",
+                CosmeticTokens = cosmeticCatalog != null ? cosmeticCatalog.Model.CosmeticTokens : 150,
                 CurrentLifeNumber = _currentLifeNumber,
                 DayNumber = dayNightCycle != null ? dayNightCycle.DayNumber : 1,
                 HourOfDay = dayNightCycle != null ? dayNightCycle.CurrentHour : 8f,
@@ -176,6 +184,8 @@ namespace Afterfall.Bootstrap
 
             return saveManager.Save(data);
         }
+
+        public bool HasExistingSave() => saveManager != null && saveManager.HasSaveFile();
 
         public void TriggerSoloCloudBackup()
         {
@@ -249,6 +259,8 @@ namespace Afterfall.Bootstrap
             _lastCloudBackupUtcTicks = data.LastCloudBackupUtcTicks;
             if (multiplayerSession != null && !string.IsNullOrEmpty(data.AllianceId))
                 multiplayerSession.SetAlliance(data.AllianceId, data.AllianceId);
+            if (cosmeticCatalog != null)
+                cosmeticCatalog.RestoreFromSave(data.OwnedCosmeticIds, data.EquippedOutfitId, data.EquippedAccentId, data.CosmeticTokens);
             _currentLifeNumber = Mathf.Max(1, data.CurrentLifeNumber);
 
             _legacyMarkers.Clear();
