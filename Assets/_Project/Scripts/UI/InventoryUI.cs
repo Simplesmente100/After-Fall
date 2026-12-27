@@ -17,6 +17,8 @@ namespace Afterfall.UI
         [SerializeField] private InventoryController inventoryController;
         [SerializeField] private SurvivalController survivalController;
 
+        public bool IsOpen => panelRoot != null && panelRoot.activeSelf;
+
         public void Configure(
             GameObject root, Text header, Transform container,
             InventoryController inventory, SurvivalController survival)

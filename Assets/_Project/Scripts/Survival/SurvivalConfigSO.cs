@@ -28,6 +28,9 @@ namespace Afterfall.Survival
         public float radiationDamagePerSecond = 1.8f;
         public float temperatureDamagePerSecond = 1.2f;
         public float bleedingDamagePerSecond = 2.5f;
+        public float infectionDamagePerSecond = 1.1f;
+        public float poisonDamagePerSecond = 1.6f;
+        public float burnDamagePerSecond = 1.4f;
 
         [Header("Body Temperature (Celsius)")]
         public float idealBodyTemperature = 36.8f;
@@ -55,6 +58,9 @@ namespace Afterfall.Survival
                 RadiationDamagePerSecond = radiationDamagePerSecond,
                 TemperatureDamagePerSecond = temperatureDamagePerSecond,
                 BleedingDamagePerSecond = bleedingDamagePerSecond,
+                InfectionDamagePerSecond = infectionDamagePerSecond,
+                PoisonDamagePerSecond = poisonDamagePerSecond,
+                BurnDamagePerSecond = burnDamagePerSecond,
                 IdealBodyTemperature = idealBodyTemperature,
                 HypothermiaThreshold = hypothermiaThreshold,
                 HyperthermiaThreshold = hyperthermiaThreshold

@@ -18,9 +18,6 @@ namespace Afterfall.Core
         }
     }
 
-    /// <summary>
-    /// Preserved world remnant from a deceased survivor (permadeath world persistence).
-    /// </summary>
     [Serializable]
     public sealed class LegacyDeathMarker
     {
@@ -33,7 +30,7 @@ namespace Afterfall.Core
     [Serializable]
     public sealed class SaveData
     {
-        public int SchemaVersion = 1;
+        public int SchemaVersion = 2;
         public int WorldSeed = 20260401;
         public GameMode Mode = GameMode.SoloLastSurvivor;
         public int CurrentLifeNumber = 1;
@@ -45,6 +42,9 @@ namespace Afterfall.Core
         public SurvivalSnapshot Survival;
         public List<InventorySlot> Inventory = new List<InventorySlot>();
         public List<LegacyDeathMarker> LegacyMarkers = new List<LegacyDeathMarker>();
+        public List<PlacedBuildingRecord> Buildings = new List<PlacedBuildingRecord>();
+        public List<CropPlotRecord> CropPlots = new List<CropPlotRecord>();
+        public long SavedAtUtcTicks;
         public string SavedAtUtc;
     }
 }

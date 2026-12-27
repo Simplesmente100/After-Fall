@@ -1,21 +1,24 @@
 using UnityEngine;
+using Afterfall.Combat;
 using Afterfall.Core;
 
 namespace Afterfall.Survival
 {
     /// <summary>
-    /// Unity MonoBehaviour wrapper around the pure C# SurvivalModel.
-    /// Drives ticks from ambient temperature, weather, radiation zones, and player exertion.
+    /// Unity MonoBehaviour wrapper around SurvivalModel.
+    /// Separates zone vs weather radiation and campfire warmth offsets to prevent cross-module interference.
     /// </summary>
-    public sealed class SurvivalController : MonoBehaviour
+    public sealed class SurvivalController : MonoBehaviour, IDamageable
     {
         [SerializeField] private SurvivalConfigSO configAsset;
         [SerializeField] private float hudBroadcastInterval = 0.1f;
 
         private SurvivalModel _model;
         private float _broadcastTimer;
-        private float _currentRadiationExposure;
+        private float _zoneRadiationExposure;
+        private float _weatherRadiationExposure;
         private float _ambientTemperatureCelsius = 22f;
+        private float _externalWarmthOffsetCelsius;
         private bool _isSprinting;
 
         public SurvivalModel Model
@@ -27,8 +30,10 @@ namespace Afterfall.Survival
             }
         }
 
-        public float AmbientTemperatureCelsius => _ambientTemperatureCelsius;
-        public float CurrentRadiationExposure => _currentRadiationExposure;
+        public float AmbientTemperatureCelsius => _ambientTemperatureCelsius + _externalWarmthOffsetCelsius;
+        public float CurrentRadiationExposure => _zoneRadiationExposure + _weatherRadiationExposure;
+        public float CurrentHealth => Model.Health;
+        public bool IsAlive => !Model.IsDead;
 
         private void Awake()
         {
@@ -55,24 +60,20 @@ namespace Afterfall.Survival
             _model.OnDied += HandleModelDied;
         }
 
-        public void SetConfig(SurvivalConfigSO config)
-        {
-            configAsset = config;
-        }
+        public void SetConfig(SurvivalConfigSO config) => configAsset = config;
+        public void SetSprinting(bool sprinting) => _isSprinting = sprinting;
+        public void SetAmbientTemperature(float temperatureCelsius) => _ambientTemperatureCelsius = temperatureCelsius;
+        public void SetRadiationExposure(float exposurePerSecond) => _zoneRadiationExposure = Mathf.Max(0f, exposurePerSecond);
+        public void SetWeatherRadiationExposure(float exposurePerSecond) => _weatherRadiationExposure = Mathf.Max(0f, exposurePerSecond);
+        public void AddWarmthOffset(float deltaCelsius) => _externalWarmthOffsetCelsius += deltaCelsius;
+        public void RemoveWarmthOffset(float deltaCelsius) => _externalWarmthOffsetCelsius = Mathf.Max(0f, _externalWarmthOffsetCelsius - deltaCelsius);
 
-        public void SetSprinting(bool sprinting)
+        public bool TryConsumeStamina(float amount)
         {
-            _isSprinting = sprinting;
-        }
-
-        public void SetAmbientTemperature(float temperatureCelsius)
-        {
-            _ambientTemperatureCelsius = temperatureCelsius;
-        }
-
-        public void SetRadiationExposure(float exposurePerSecond)
-        {
-            _currentRadiationExposure = Mathf.Max(0f, exposurePerSecond);
+            EnsureInitialized();
+            bool ok = _model.TryConsumeStamina(amount);
+            if (ok) BroadcastSnapshot();
+            return ok;
         }
 
         private void Update()
@@ -80,7 +81,7 @@ namespace Afterfall.Survival
             EnsureInitialized();
             if (_model.IsDead) return;
 
-            _model.Tick(Time.deltaTime, _isSprinting, _ambientTemperatureCelsius, _currentRadiationExposure);
+            _model.Tick(Time.deltaTime, _isSprinting, AmbientTemperatureCelsius, CurrentRadiationExposure);
 
             _broadcastTimer += Time.deltaTime;
             if (_broadcastTimer >= hudBroadcastInterval)
@@ -94,6 +95,11 @@ namespace Afterfall.Survival
         {
             EnsureInitialized();
             EventBus.Publish(new SurvivalStatsChangedEvent(_model.CaptureSnapshot()));
+        }
+
+        public void TakeDamage(float amount, string source)
+        {
+            ApplyDamage(amount, source);
         }
 
         public void ApplyDamage(float amount, string cause)
@@ -121,7 +127,8 @@ namespace Afterfall.Survival
         public void ResetForNewLife()
         {
             EnsureInitialized();
-            _currentRadiationExposure = 0f;
+            _zoneRadiationExposure = 0f;
+            _externalWarmthOffsetCelsius = 0f;
             _model.ResetToNewLife();
             BroadcastSnapshot();
         }

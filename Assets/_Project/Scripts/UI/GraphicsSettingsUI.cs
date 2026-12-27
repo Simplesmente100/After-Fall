@@ -24,6 +24,7 @@ namespace Afterfall.UI
         [SerializeField] private GameObject panelRoot;
         [SerializeField] private Text activePresetLabel;
 
+        public bool IsOpen => panelRoot != null && panelRoot.activeSelf;
         public GraphicsPreset CurrentPreset { get; private set; } = GraphicsPreset.Medium;
 
         public void Configure(GameObject root, Text label)

@@ -6,7 +6,7 @@ using Afterfall.World;
 namespace Afterfall.Weather
 {
     /// <summary>
-    /// Dynamic post-apocalyptic weather state machine affecting temperature, fog, and environmental radiation.
+    /// Dynamic post-apocalyptic weather state machine affecting temperature, fog, rain irrigation, and weather radiation.
     /// </summary>
     public sealed class DynamicWeatherManager : MonoBehaviour
     {
@@ -20,6 +20,7 @@ namespace Afterfall.Weather
         public WeatherType CurrentWeather => currentWeather;
         public float TemperatureOffsetCelsius { get; private set; }
         public float AmbientRadiationBonus { get; private set; }
+        public bool IsRaining => currentWeather == WeatherType.Rain || currentWeather == WeatherType.AcidRain;
 
         public void Configure(DayNightCycle cycle, SurvivalController survival)
         {
@@ -47,6 +48,7 @@ namespace Afterfall.Weather
             {
                 float baseTemp = dayNightCycle != null ? dayNightCycle.BaseAmbientTemperatureCelsius : 22f;
                 survivalController.SetAmbientTemperature(baseTemp + TemperatureOffsetCelsius);
+                survivalController.SetWeatherRadiationExposure(AmbientRadiationBonus);
             }
         }
 
@@ -104,6 +106,11 @@ namespace Afterfall.Weather
                     RenderSettings.fogDensity = 0.022f;
                     RenderSettings.fogColor = new Color(0.58f, 0.62f, 0.25f);
                     break;
+            }
+
+            if (survivalController != null)
+            {
+                survivalController.SetWeatherRadiationExposure(AmbientRadiationBonus);
             }
 
             EventBus.Publish(new WeatherChangedEvent(currentWeather, TemperatureOffsetCelsius));

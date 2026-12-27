@@ -8,7 +8,7 @@ using Afterfall.Weather;
 namespace Afterfall.UI
 {
     /// <summary>
-    /// Main Landscape Android HUD displaying survival vitals, time/weather, radiation alert, and interaction prompt.
+    /// Main Landscape Android HUD displaying survival vitals, time/weather, medical hints, radiation alert, and Stage 1+2 toasts.
     /// </summary>
     public sealed class SurvivalHUD : MonoBehaviour
     {
@@ -63,6 +63,11 @@ namespace Afterfall.UI
             EventBus.Subscribe<ItemCollectedEvent>(OnItemCollected);
             EventBus.Subscribe<ItemCraftedEvent>(OnItemCrafted);
             EventBus.Subscribe<GameSavedEvent>(OnGameSaved);
+            EventBus.Subscribe<StructurePlacedEvent>(OnStructurePlaced);
+            EventBus.Subscribe<CropStateChangedEvent>(OnCropStateChanged);
+            EventBus.Subscribe<CreatureKilledEvent>(OnCreatureKilled);
+            EventBus.Subscribe<CombatHitEvent>(OnCombatHit);
+            EventBus.Subscribe<FishingResultEvent>(OnFishingResult);
         }
 
         private void OnDisable()
@@ -75,6 +80,11 @@ namespace Afterfall.UI
             EventBus.Unsubscribe<ItemCollectedEvent>(OnItemCollected);
             EventBus.Unsubscribe<ItemCraftedEvent>(OnItemCrafted);
             EventBus.Unsubscribe<GameSavedEvent>(OnGameSaved);
+            EventBus.Unsubscribe<StructurePlacedEvent>(OnStructurePlaced);
+            EventBus.Unsubscribe<CropStateChangedEvent>(OnCropStateChanged);
+            EventBus.Unsubscribe<CreatureKilledEvent>(OnCreatureKilled);
+            EventBus.Unsubscribe<CombatHitEvent>(OnCombatHit);
+            EventBus.Unsubscribe<FishingResultEvent>(OnFishingResult);
         }
 
         private void Start()
@@ -112,20 +122,24 @@ namespace Afterfall.UI
             if (conditionsText != null)
             {
                 List<string> conds = MedicalSystem.FormatConditionsPtBr(s.Conditions);
-                conditionsText.text = conds.Count > 0 ? "Alertas: " + string.Join(" | ", conds) : string.Empty;
+                if (conds.Count > 0)
+                {
+                    string hint = MedicalSystem.GetRecommendedTreatmentPtBr(s.Conditions);
+                    conditionsText.text = string.IsNullOrEmpty(hint)
+                        ? "Alertas: " + string.Join(" | ", conds)
+                        : $"Alertas: {string.Join(" | ", conds)} ({hint})";
+                }
+                else
+                {
+                    conditionsText.text = string.Empty;
+                }
             }
         }
 
         private void OnInteractionPrompt(InteractionPromptEvent evt)
         {
-            if (interactButtonRoot != null)
-            {
-                interactButtonRoot.SetActive(evt.HasTarget);
-            }
-            if (interactButtonLabel != null && evt.HasTarget)
-            {
-                interactButtonLabel.text = evt.PromptText;
-            }
+            if (interactButtonRoot != null) interactButtonRoot.SetActive(evt.HasTarget);
+            if (interactButtonLabel != null && evt.HasTarget) interactButtonLabel.text = evt.PromptText;
         }
 
         private void OnRadiationZoneChanged(RadiationZoneChangedEvent evt)
@@ -138,33 +152,16 @@ namespace Afterfall.UI
             }
         }
 
-        private void OnTimeChanged(TimeOfDayChangedEvent evt)
-        {
-            _currentDay = evt.DayNumber;
-            _currentHour = evt.HourOfDay;
-            RefreshHeader();
-        }
-
-        private void OnWeatherChanged(WeatherChangedEvent evt)
-        {
-            _currentWeather = evt.Weather;
-            RefreshHeader();
-        }
-
-        private void OnItemCollected(ItemCollectedEvent evt)
-        {
-            ShowNotification($"+{evt.Quantity} {evt.DisplayName}");
-        }
-
-        private void OnItemCrafted(ItemCraftedEvent evt)
-        {
-            ShowNotification($"Fabricado: {evt.OutputItemId} (x{evt.OutputQuantity})");
-        }
-
-        private void OnGameSaved(GameSavedEvent evt)
-        {
-            ShowNotification(evt.Success ? "Mundo salvo localmente." : "Erro ao salvar.");
-        }
+        private void OnTimeChanged(TimeOfDayChangedEvent evt) { _currentDay = evt.DayNumber; _currentHour = evt.HourOfDay; RefreshHeader(); }
+        private void OnWeatherChanged(WeatherChangedEvent evt) { _currentWeather = evt.Weather; RefreshHeader(); }
+        private void OnItemCollected(ItemCollectedEvent evt) => ShowNotification($"+{evt.Quantity} {evt.DisplayName}");
+        private void OnItemCrafted(ItemCraftedEvent evt) => ShowNotification($"Preparado: {evt.OutputItemId} (x{evt.OutputQuantity})");
+        private void OnGameSaved(GameSavedEvent evt) => ShowNotification(evt.Success ? "Mundo salvo localmente." : "Erro ao salvar.");
+        private void OnStructurePlaced(StructurePlacedEvent evt) => ShowNotification($"Construído: {evt.DisplayName}");
+        private void OnCropStateChanged(CropStateChangedEvent evt) => ShowNotification(evt.Message);
+        private void OnCreatureKilled(CreatureKilledEvent evt) => ShowNotification($"Abatido: {evt.DisplayName}");
+        private void OnCombatHit(CombatHitEvent evt) => ShowNotification($"Acerto em {evt.TargetName} (-{evt.DamageDealt:0})");
+        private void OnFishingResult(FishingResultEvent evt) => ShowNotification(evt.Message);
 
         public void ShowNotification(string message, float duration = 2.6f)
         {

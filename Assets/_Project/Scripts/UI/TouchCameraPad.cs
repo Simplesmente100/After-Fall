@@ -5,7 +5,8 @@ using Afterfall.Player;
 namespace Afterfall.UI
 {
     /// <summary>
-    /// Full-right-side touch drag surface for smooth Android third-person camera orbiting.
+    /// Right-side touch drag surface for smooth Android third-person camera orbiting.
+    /// Automatically yields when a modal UI panel is open.
     /// </summary>
     public sealed class TouchCameraPad : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
@@ -14,31 +15,23 @@ namespace Afterfall.UI
 
         private int _activePointerId = -1;
 
-        public void Configure(MobileInputState input)
-        {
-            inputState = input;
-        }
+        public void Configure(MobileInputState input) => inputState = input;
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (_activePointerId == -1)
-            {
-                _activePointerId = eventData.pointerId;
-            }
+            if (inputState != null && inputState.IsModalBlocked) return;
+            if (_activePointerId == -1) _activePointerId = eventData.pointerId;
         }
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (eventData.pointerId != _activePointerId || inputState == null) return;
+            if (eventData.pointerId != _activePointerId || inputState == null || inputState.IsModalBlocked) return;
             inputState.AddTouchLookDelta(eventData.delta * dragMultiplier);
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            if (eventData.pointerId == _activePointerId)
-            {
-                _activePointerId = -1;
-            }
+            if (eventData.pointerId == _activePointerId) _activePointerId = -1;
         }
     }
 }

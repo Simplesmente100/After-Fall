@@ -6,7 +6,7 @@ using Afterfall.Survival;
 namespace Afterfall.Medical
 {
     /// <summary>
-    /// Bridges SurvivalModel medical conditions to human-readable status labels and treatment helpers.
+    /// Expanded medical controller covering cuts/bleeding, fractures, infections, burns, poisoning, and radiation sickness.
     /// </summary>
     public sealed class MedicalSystem : MonoBehaviour
     {
@@ -46,6 +46,18 @@ namespace Afterfall.Medical
             if ((conditions & MedicalCondition.Fracture) != 0) list.Add("Fratura");
             if ((conditions & MedicalCondition.Burn) != 0) list.Add("Queimadura");
             return list;
+        }
+
+        public static string GetRecommendedTreatmentPtBr(MedicalCondition condition)
+        {
+            if ((condition & MedicalCondition.Bleeding) != 0) return "Use Bandagem";
+            if ((condition & MedicalCondition.Fracture) != 0) return "Use Tala Improvisada";
+            if ((condition & MedicalCondition.Infected) != 0) return "Use Antibióticos";
+            if ((condition & MedicalCondition.Burn) != 0) return "Use Pomada para Queimaduras";
+            if ((condition & MedicalCondition.RadiationSickness) != 0) return "Use Pílula Anti-Rad";
+            if ((condition & MedicalCondition.Hypothermia) != 0) return "Aproxime-se de uma Fogueira";
+            if ((condition & MedicalCondition.Dehydrated) != 0) return "Beba Água Limpa";
+            return string.Empty;
         }
     }
 }

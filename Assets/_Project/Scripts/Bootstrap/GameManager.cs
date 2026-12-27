@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Afterfall.Building;
 using Afterfall.Core;
+using Afterfall.Farming;
 using Afterfall.Inventory;
 using Afterfall.Multiplayer;
 using Afterfall.Persistence;
@@ -12,7 +15,7 @@ using Afterfall.World;
 namespace Afterfall.Bootstrap
 {
     /// <summary>
-    /// Root scene orchestrator connecting Survival, Inventory, World, Persistence, and Permadeath respawn.
+    /// Root scene orchestrator connecting Survival, Inventory, Building, Farming, World, Persistence, and Permadeath respawn.
     /// </summary>
     public sealed class GameManager : MonoBehaviour
     {
@@ -26,6 +29,7 @@ namespace Afterfall.Bootstrap
         [SerializeField] private ThirdPersonController playerController;
         [SerializeField] private SurvivalController survivalController;
         [SerializeField] private InventoryController inventoryController;
+        [SerializeField] private BuildingPlacementController buildingController;
         [SerializeField] private DayNightCycle dayNightCycle;
         [SerializeField] private DynamicWeatherManager weatherManager;
         [SerializeField] private WorldChunkManager chunkManager;
@@ -42,6 +46,7 @@ namespace Afterfall.Bootstrap
             ThirdPersonController player,
             SurvivalController survival,
             InventoryController inventory,
+            BuildingPlacementController building,
             DayNightCycle cycle,
             DynamicWeatherManager weather,
             WorldChunkManager chunks,
@@ -50,6 +55,7 @@ namespace Afterfall.Bootstrap
             playerController = player;
             survivalController = survival;
             inventoryController = inventory;
+            buildingController = building;
             dayNightCycle = cycle;
             weatherManager = weather;
             chunkManager = chunks;
@@ -89,14 +95,16 @@ namespace Afterfall.Bootstrap
             {
                 survivalController.BroadcastSnapshot();
             }
+
+            if (buildingController != null)
+            {
+                buildingController.SetCurrentLifeNumber(_currentLifeNumber);
+            }
         }
 
         private void OnApplicationPause(bool pauseStatus)
         {
-            if (pauseStatus)
-            {
-                SaveCurrentWorld();
-            }
+            if (pauseStatus) SaveCurrentWorld();
         }
 
         private void OnApplicationQuit()
@@ -112,6 +120,13 @@ namespace Afterfall.Bootstrap
             }
 
             Vector3 pos = playerController.transform.position;
+            var cropSnapshots = new List<CropPlotRecord>();
+            var plots = FindObjectsByType<CropPlot>(FindObjectsSortMode.None);
+            for (int i = 0; i < plots.Length; i++)
+            {
+                if (plots[i] != null) cropSnapshots.Add(plots[i].CaptureSnapshot());
+            }
+
             var data = new SaveData
             {
                 WorldSeed = worldSeed,
@@ -124,7 +139,9 @@ namespace Afterfall.Bootstrap
                 PlayerYaw = playerController.transform.eulerAngles.y,
                 Survival = survivalController.Model.CaptureSnapshot(),
                 Inventory = inventoryController.CaptureSnapshot(),
-                LegacyMarkers = new List<LegacyDeathMarker>(_legacyMarkers)
+                LegacyMarkers = new List<LegacyDeathMarker>(_legacyMarkers),
+                Buildings = buildingController != null ? buildingController.CaptureSnapshot() : new List<PlacedBuildingRecord>(),
+                CropPlots = cropSnapshots
             };
 
             return saveManager.Save(data);
@@ -133,17 +150,17 @@ namespace Afterfall.Bootstrap
         public void StartNewLifeAfterPermadeath()
         {
             _currentLifeNumber++;
-            if (inventoryController != null)
+            if (buildingController != null)
             {
-                inventoryController.ClearForPermadeath();
+                buildingController.ExitBuildMode();
+                buildingController.SetCurrentLifeNumber(_currentLifeNumber);
             }
-            if (survivalController != null)
-            {
-                survivalController.ResetForNewLife();
-            }
+            if (inventoryController != null) inventoryController.ClearForPermadeath();
+            if (survivalController != null) survivalController.ResetForNewLife();
             if (playerController != null)
             {
                 playerController.TeleportTo(defaultSpawnPoint, 0f);
+                if (playerController.TryGetComponent<MobileInputState>(out var input)) input.SetModalBlocked(false);
             }
 
             SaveCurrentWorld();
@@ -161,6 +178,12 @@ namespace Afterfall.Bootstrap
                 CauseOfDeath = evt.CauseOfDeath,
                 SurvivedSeconds = evt.SurvivalSeconds
             });
+
+            if (buildingController != null)
+            {
+                buildingController.ExitBuildMode();
+                buildingController.MarkAllAsLegacyOnPermadeath();
+            }
 
             SpawnLegacyMarkerVisual(deathPos, _currentLifeNumber);
             SaveCurrentWorld();
@@ -183,27 +206,53 @@ namespace Afterfall.Bootstrap
                 }
             }
 
-            if (dayNightCycle != null)
-            {
-                dayNightCycle.SetTime(data.DayNumber, data.HourOfDay);
-            }
-            if (weatherManager != null)
-            {
-                weatherManager.ApplyWeather(data.CurrentWeather);
-            }
+            if (dayNightCycle != null) dayNightCycle.SetTime(data.DayNumber, data.HourOfDay);
+            if (weatherManager != null) weatherManager.ApplyWeather(data.CurrentWeather);
             if (playerController != null)
             {
                 playerController.TeleportTo(
                     new Vector3(data.PlayerPosition.X, data.PlayerPosition.Y, data.PlayerPosition.Z),
                     data.PlayerYaw);
             }
-            if (inventoryController != null)
+            if (inventoryController != null) inventoryController.RestoreSnapshot(data.Inventory);
+            if (survivalController != null) survivalController.RestoreSnapshot(data.Survival);
+            if (buildingController != null && data.Buildings != null)
             {
-                inventoryController.RestoreSnapshot(data.Inventory);
+                buildingController.SetCurrentLifeNumber(_currentLifeNumber);
+                buildingController.RestoreSnapshot(data.Buildings);
             }
-            if (survivalController != null)
+
+            // Restore crop plots and simulate offline elapsed time.
+            if (data.CropPlots != null && data.CropPlots.Count > 0)
             {
-                survivalController.RestoreSnapshot(data.Survival);
+                float offlineSeconds = 0f;
+                if (data.SavedAtUtcTicks > 0)
+                {
+                    long deltaTicks = DateTime.UtcNow.Ticks - data.SavedAtUtcTicks;
+                    if (deltaTicks > 0)
+                    {
+                        offlineSeconds = Mathf.Min(86400f, (float)TimeSpan.FromTicks(deltaTicks).TotalSeconds);
+                    }
+                }
+
+                var scenePlots = FindObjectsByType<CropPlot>(FindObjectsSortMode.None);
+                var lookup = new Dictionary<string, CropPlot>(scenePlots.Length);
+                for (int i = 0; i < scenePlots.Length; i++)
+                {
+                    if (scenePlots[i] != null && !string.IsNullOrEmpty(scenePlots[i].PlotId))
+                    {
+                        lookup[scenePlots[i].PlotId] = scenePlots[i];
+                    }
+                }
+
+                for (int i = 0; i < data.CropPlots.Count; i++)
+                {
+                    var savedPlot = data.CropPlots[i];
+                    if (savedPlot != null && lookup.TryGetValue(savedPlot.PlotId, out var plotComp))
+                    {
+                        plotComp.RestoreSnapshot(savedPlot, offlineSeconds);
+                    }
+                }
             }
         }
 
@@ -213,10 +262,7 @@ namespace Afterfall.Bootstrap
             marker.name = $"LegacyRemnant_Life{lifeNumber}";
             marker.transform.position = new Vector3(position.x, position.y + 0.35f, position.z);
             marker.transform.localScale = new Vector3(0.55f, 0.7f, 0.35f);
-            if (marker.TryGetComponent<Collider>(out var col))
-            {
-                Destroy(col);
-            }
+            if (marker.TryGetComponent<Collider>(out var col)) Destroy(col);
         }
     }
 }

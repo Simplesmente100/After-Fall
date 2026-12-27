@@ -35,11 +35,11 @@ O projeto evita scripts monolíticos e dependências circulares separando o cód
 | `Persistence` | Implementado | `JsonSaveManager` (salvamento local + marcadores de morte permanente) |
 | `Multiplayer` | Contrato + Offline | `IMultiplayerService`, `OfflineMultiplayerService` (pronto para Netcode na Etapa 4) |
 | `UI` | Implementado | `VirtualJoystick`, `TouchCameraPad`, `SurvivalHUD`, `InventoryUI`, `CraftingUI`, `DeathScreenUI`, `GraphicsSettingsUI`, `MobileHudBinder` |
-| `Building` | Contrato (Etapa 2) | `IBuildable` |
-| `Farming` | Contrato (Etapa 2) | `ICropPlot` |
+| `Building` | Implementado (Etapa 2) | `BuildingModel`, `BuildingPlacementController`, `BuildablePiece`, `CampfireInteractable`, `StorageCrateInteractable` |
+| `Farming` | Implementado (Etapa 2) | `FarmingModel`, `CropDefinitionSO`, `CropPlot` (crescimento offline + chuva) |
 | `Electricity` | Contrato (Etapa 3) | `IPowerNode` |
-| `AI` | Contrato (Etapa 2) | `ICreatureAI` |
-| `Combat` | Contrato (Etapa 2) | `IDamageable` |
+| `AI` | Implementado (Etapa 2) | `CreatureDefinitionSO`, `CreatureAI` (máquina de 7 estados + NavMesh/fallback) |
+| `Combat` | Implementado (Etapa 2) | `CombatModel`, `PlayerCombatController`, `LootDropInteractable` |
 | `Vehicles` | Contrato (Etapa 3) | `IVehicle` |
 | `Economy` | Contrato (Etapa 5) | `ICosmeticCatalog` (estritamente cosmético) |
 | `Events` | Contrato (Etapa 3) | `IWorldEvent` |
@@ -60,7 +60,7 @@ O projeto evita scripts monolíticos e dependências circulares separando o cód
 
 - **Etapa 0 — Fundação:** Concluída.
 - **Etapa 1 — Protótipo Jogável:** Concluída (código-fonte + gerador de cena 3D + builder de APK).
-- **Etapa 2 — Sobrevivência Expandida:** Construção modular de abrigos, agricultura com crescimento offline, caça/pesca, IA de criaturas (máquina de estados), combate corpo a corpo/distância e sistema médico completo.
+- **Etapa 2 — Sobrevivência Expandida:** Concluída. Construção modular de abrigos, agricultura com crescimento offline, caça/pesca, IA de criaturas (máquina de estados), combate corpo a corpo/distância e sistema médico completo.
 - **Etapa 3 — Mundo Avançado:** Geração procedural de biomas/cidades em chunks 2×2 km → 8×8 km, energia elétrica, árvore tecnológica, veículos reparáveis, NPCs/comunidades e eventos mundiais.
 - **Etapa 4 — Multiplayer:** Servidor autoritativo (Unity Netcode + ASP.NET Core + PostgreSQL + Redis + Docker), modos Competitivo e Cooperativo (até 20 jogadores, 20 Hz).
 - **Etapa 5 — Lançamento:** Otimização avançada (Addressables, GPU Instancing, Occlusion Culling), áudio completo, balanceamento, loja cosmética sem pay-to-win e testes em aparelhos Android reais.

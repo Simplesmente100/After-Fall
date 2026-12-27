@@ -8,7 +8,7 @@ Jogo 3D de sobrevivência pós-apocalíptica em mundo aberto para **Android**, d
 
 ---
 
-## Estado Atual — Etapa 0 (Fundação) + Etapa 1 (Protótipo Jogável)
+## Estado Atual — Etapa 0 + Etapa 1 + Etapa 2 (Sobrevivência Expandida)
 
 Este repositório contém a fundação completa do projeto Unity 6 LTS + URP e o código-fonte funcional do **Protótipo Jogável da Etapa 1**:
 
@@ -69,3 +69,4 @@ Este repositório contém a fundação completa do projeto Unity 6 LTS + URP e o
 - [Análise de Viabilidade Técnica e Ambiente](Docs/TECHNICAL_FEASIBILITY.md)
 - [Arquitetura Modular e Roadmap](Docs/ARCHITECTURE.md)
 - [Relatório da Etapa 0 + Etapa 1](Docs/STAGE1_REPORT.md)
+- [Relatório da Etapa 2 (Sobrevivência Expandida)](Docs/STAGE2_REPORT.md)

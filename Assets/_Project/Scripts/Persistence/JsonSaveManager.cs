@@ -7,7 +7,7 @@ namespace Afterfall.Persistence
 {
     /// <summary>
     /// Local persistent world serializer (JSON under Application.persistentDataPath).
-    /// Supports permadeath legacy remnants and optional cloud backup adapter hook for Stage 4.
+    /// Saves Stage 1+2 state: survival, inventory, permadeath legacy markers, placed buildings, storage crates, and crop plots.
     /// </summary>
     public sealed class JsonSaveManager : MonoBehaviour
     {
@@ -15,17 +15,17 @@ namespace Afterfall.Persistence
 
         public string SaveFilePath => Path.Combine(Application.persistentDataPath, saveFileName);
 
-        public bool HasSaveFile()
-        {
-            return File.Exists(SaveFilePath);
-        }
+        public bool HasSaveFile() => File.Exists(SaveFilePath);
 
         public bool Save(SaveData data)
         {
             if (data == null) return false;
             try
             {
-                data.SavedAtUtc = DateTime.UtcNow.ToString("O");
+                DateTime nowUtc = DateTime.UtcNow;
+                data.SavedAtUtcTicks = nowUtc.Ticks;
+                data.SavedAtUtc = nowUtc.ToString("O");
+
                 string json = JsonUtility.ToJson(data, true);
                 string dir = Path.GetDirectoryName(SaveFilePath);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
@@ -64,10 +64,7 @@ namespace Afterfall.Persistence
 
         public void DeleteSave()
         {
-            if (HasSaveFile())
-            {
-                File.Delete(SaveFilePath);
-            }
+            if (HasSaveFile()) File.Delete(SaveFilePath);
         }
     }
 }
