@@ -204,4 +204,91 @@ namespace Afterfall.Core
             Message = message ?? string.Empty;
         }
     }
+
+    // --- Stage 3 Events ---
+
+    public readonly struct PowerGridUpdatedEvent
+    {
+        public readonly float GenerationWatts;
+        public readonly float ConsumptionWatts;
+        public readonly float StoredWh;
+        public PowerGridUpdatedEvent(float genW, float consW, float storedWh)
+        {
+            GenerationWatts = genW;
+            ConsumptionWatts = consW;
+            StoredWh = storedWh;
+        }
+    }
+
+    public readonly struct TechUnlockedEvent
+    {
+        public readonly string TechId;
+        public readonly string DisplayName;
+        public TechUnlockedEvent(string techId, string displayName)
+        {
+            TechId = techId;
+            DisplayName = displayName ?? techId;
+        }
+    }
+
+    public readonly struct VehicleStateChangedEvent
+    {
+        public readonly bool IsDriving;
+        public readonly string VehicleName;
+        public readonly float FuelPercent;
+        public readonly float DurabilityPercent;
+        public VehicleStateChangedEvent(bool isDriving, string vehicleName, float fuelPercent, float durabilityPercent)
+        {
+            IsDriving = isDriving;
+            VehicleName = vehicleName ?? string.Empty;
+            FuelPercent = fuelPercent;
+            DurabilityPercent = durabilityPercent;
+        }
+    }
+
+    public readonly struct FactionReputationChangedEvent
+    {
+        public readonly string FactionId;
+        public readonly int Reputation;
+        public readonly FactionStance Stance;
+        public FactionReputationChangedEvent(string factionId, int reputation, FactionStance stance)
+        {
+            FactionId = factionId;
+            Reputation = reputation;
+            Stance = stance;
+        }
+    }
+
+    public readonly struct WorldEventTriggeredEvent
+    {
+        public readonly string Title;
+        public readonly string RadioMessage;
+        public WorldEventTriggeredEvent(string title, string radioMessage)
+        {
+            Title = title ?? string.Empty;
+            RadioMessage = radioMessage ?? string.Empty;
+        }
+    }
+
+    public readonly struct BiomeChangedEvent
+    {
+        public readonly BiomeType Biome;
+        public readonly string DisplayNamePtBr;
+        public BiomeChangedEvent(BiomeType biome, string displayNamePtBr)
+        {
+            Biome = biome;
+            DisplayNamePtBr = displayNamePtBr ?? string.Empty;
+        }
+    }
+
+    public readonly struct TradeRequestedEvent
+    {
+        public readonly string FactionId;
+        public readonly string NpcName;
+        public TradeRequestedEvent(string factionId, string npcName)
+        {
+            FactionId = factionId;
+            NpcName = npcName ?? string.Empty;
+        }
+    }
 }

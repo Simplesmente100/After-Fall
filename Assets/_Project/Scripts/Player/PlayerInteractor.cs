@@ -1,6 +1,7 @@
 using UnityEngine;
 using Afterfall.Core;
 using Afterfall.Resources;
+using Afterfall.Vehicles;
 
 namespace Afterfall.Player
 {
@@ -32,6 +33,7 @@ namespace Afterfall.Player
 
         private void Update()
         {
+            if (DrivableVehicle.ActiveDrivenVehicle != null) return;
             ScanNearestInteractable();
 
             if (inputState != null && inputState.ConsumeInteract())

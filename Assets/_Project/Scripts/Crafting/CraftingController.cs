@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Afterfall.Core;
+using Afterfall.Electricity;
 using Afterfall.Inventory;
 
 namespace Afterfall.Crafting
@@ -53,13 +54,22 @@ namespace Afterfall.Crafting
         public bool CanCraft(CraftingRecipeSO recipe)
         {
             if (recipe == null || inventoryController == null) return false;
+            if (!IsTechUnlockedForTier(recipe.techTier)) return false;
             EnsureInitialized();
             return _model.CanCraft(recipe.ToData(), inventoryController.Model);
+        }
+
+        private static bool IsTechUnlockedForTier(int techTier)
+        {
+            if (techTier <= 2) return true;
+            if (!ServiceLocator.TryGet<TechTreeController>(out var tech)) return true;
+            return techTier == 3 ? tech.IsUnlocked("tech_electricity") : tech.IsUnlocked("tech_advanced_survival");
         }
 
         public bool TryCraft(CraftingRecipeSO recipe)
         {
             if (recipe == null || recipe.outputItem == null || inventoryController == null) return false;
+            if (!IsTechUnlockedForTier(recipe.techTier)) return false;
             EnsureInitialized();
 
             var outputData = recipe.outputItem.ToItemData();

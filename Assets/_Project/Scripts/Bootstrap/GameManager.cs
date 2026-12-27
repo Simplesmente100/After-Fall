@@ -1,21 +1,25 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Afterfall.AI;
 using Afterfall.Building;
 using Afterfall.Core;
+using Afterfall.Electricity;
+using Afterfall.Events;
 using Afterfall.Farming;
 using Afterfall.Inventory;
 using Afterfall.Multiplayer;
 using Afterfall.Persistence;
 using Afterfall.Player;
 using Afterfall.Survival;
+using Afterfall.Vehicles;
 using Afterfall.Weather;
 using Afterfall.World;
 
 namespace Afterfall.Bootstrap
 {
     /// <summary>
-    /// Root scene orchestrator connecting Survival, Inventory, Building, Farming, World, Persistence, and Permadeath respawn.
+    /// Root scene orchestrator connecting all Stage 1-3 gameplay systems, SaveData v3 persistence, and permadeath flow.
     /// </summary>
     public sealed class GameManager : MonoBehaviour
     {
@@ -30,6 +34,11 @@ namespace Afterfall.Bootstrap
         [SerializeField] private SurvivalController survivalController;
         [SerializeField] private InventoryController inventoryController;
         [SerializeField] private BuildingPlacementController buildingController;
+        [SerializeField] private PowerGridManager powerGridManager;
+        [SerializeField] private TechTreeController techTreeController;
+        [SerializeField] private CommunityManager communityManager;
+        [SerializeField] private WorldEventManager worldEventManager;
+        [SerializeField] private BiomeGenerator biomeGenerator;
         [SerializeField] private DayNightCycle dayNightCycle;
         [SerializeField] private DynamicWeatherManager weatherManager;
         [SerializeField] private WorldChunkManager chunkManager;
@@ -47,6 +56,11 @@ namespace Afterfall.Bootstrap
             SurvivalController survival,
             InventoryController inventory,
             BuildingPlacementController building,
+            PowerGridManager powerGrid,
+            TechTreeController techTree,
+            CommunityManager community,
+            WorldEventManager worldEvents,
+            BiomeGenerator biomeGen,
             DayNightCycle cycle,
             DynamicWeatherManager weather,
             WorldChunkManager chunks,
@@ -56,6 +70,11 @@ namespace Afterfall.Bootstrap
             survivalController = survival;
             inventoryController = inventory;
             buildingController = building;
+            powerGridManager = powerGrid;
+            techTreeController = techTree;
+            communityManager = community;
+            worldEventManager = worldEvents;
+            biomeGenerator = biomeGen;
             dayNightCycle = cycle;
             weatherManager = weather;
             chunkManager = chunks;
@@ -84,7 +103,7 @@ namespace Afterfall.Bootstrap
         {
             if (chunkManager != null && playerController != null)
             {
-                chunkManager.Configure(worldSeed, playerController.transform);
+                chunkManager.Configure(worldSeed, playerController.transform, survivalController, biomeGenerator);
             }
 
             if (autoLoadOnStart && saveManager != null && saveManager.TryLoad(out var loaded))
@@ -102,15 +121,8 @@ namespace Afterfall.Bootstrap
             }
         }
 
-        private void OnApplicationPause(bool pauseStatus)
-        {
-            if (pauseStatus) SaveCurrentWorld();
-        }
-
-        private void OnApplicationQuit()
-        {
-            SaveCurrentWorld();
-        }
+        private void OnApplicationPause(bool pauseStatus) { if (pauseStatus) SaveCurrentWorld(); }
+        private void OnApplicationQuit() { SaveCurrentWorld(); }
 
         public bool SaveCurrentWorld()
         {
@@ -120,15 +132,20 @@ namespace Afterfall.Bootstrap
             }
 
             Vector3 pos = playerController.transform.position;
+
             var cropSnapshots = new List<CropPlotRecord>();
             var plots = FindObjectsByType<CropPlot>(FindObjectsSortMode.None);
             for (int i = 0; i < plots.Length; i++)
-            {
                 if (plots[i] != null) cropSnapshots.Add(plots[i].CaptureSnapshot());
-            }
+
+            var vehicleSnapshots = new List<VehicleRecord>();
+            var vehicles = FindObjectsByType<DrivableVehicle>(FindObjectsSortMode.None);
+            for (int i = 0; i < vehicles.Length; i++)
+                if (vehicles[i] != null) vehicleSnapshots.Add(vehicles[i].CaptureSnapshot());
 
             var data = new SaveData
             {
+                SchemaVersion = 3,
                 WorldSeed = worldSeed,
                 Mode = gameMode,
                 CurrentLifeNumber = _currentLifeNumber,
@@ -141,7 +158,12 @@ namespace Afterfall.Bootstrap
                 Inventory = inventoryController.CaptureSnapshot(),
                 LegacyMarkers = new List<LegacyDeathMarker>(_legacyMarkers),
                 Buildings = buildingController != null ? buildingController.CaptureSnapshot() : new List<PlacedBuildingRecord>(),
-                CropPlots = cropSnapshots
+                CropPlots = cropSnapshots,
+                PowerNodes = powerGridManager != null ? powerGridManager.CaptureSnapshot() : new List<PowerNodeRecord>(),
+                UnlockedTechIds = techTreeController != null ? techTreeController.CaptureUnlockedSnapshot() : new List<string>(),
+                Vehicles = vehicleSnapshots,
+                Factions = communityManager != null ? communityManager.CaptureSnapshot() : new List<FactionRecord>(),
+                ActiveWorldEvents = worldEventManager != null ? worldEventManager.CaptureSnapshot() : new List<WorldEventRecord>()
             };
 
             return saveManager.Save(data);
@@ -149,6 +171,11 @@ namespace Afterfall.Bootstrap
 
         public void StartNewLifeAfterPermadeath()
         {
+            if (DrivableVehicle.ActiveDrivenVehicle != null)
+            {
+                DrivableVehicle.ActiveDrivenVehicle.ExitVehicle();
+            }
+
             _currentLifeNumber++;
             if (buildingController != null)
             {
@@ -169,6 +196,11 @@ namespace Afterfall.Bootstrap
         private void HandlePlayerDied(PlayerDiedEvent evt)
         {
             if (playerController == null) return;
+
+            if (DrivableVehicle.ActiveDrivenVehicle != null)
+            {
+                DrivableVehicle.ActiveDrivenVehicle.ExitVehicle();
+            }
 
             Vector3 deathPos = playerController.transform.position;
             _legacyMarkers.Add(new LegacyDeathMarker
@@ -222,37 +254,53 @@ namespace Afterfall.Bootstrap
                 buildingController.RestoreSnapshot(data.Buildings);
             }
 
-            // Restore crop plots and simulate offline elapsed time.
+            if (powerGridManager != null && data.PowerNodes != null) powerGridManager.RestoreSnapshot(data.PowerNodes);
+            if (techTreeController != null && data.UnlockedTechIds != null) techTreeController.RestoreUnlockedSnapshot(data.UnlockedTechIds);
+            if (communityManager != null && data.Factions != null) communityManager.RestoreSnapshot(data.Factions);
+            if (worldEventManager != null && data.ActiveWorldEvents != null) worldEventManager.RestoreSnapshot(data.ActiveWorldEvents);
+
+            if (data.Vehicles != null && data.Vehicles.Count > 0)
+            {
+                var sceneVehicles = FindObjectsByType<DrivableVehicle>(FindObjectsSortMode.None);
+                var vMap = new Dictionary<string, DrivableVehicle>(sceneVehicles.Length);
+                for (int i = 0; i < sceneVehicles.Length; i++)
+                    if (sceneVehicles[i] != null && !string.IsNullOrEmpty(sceneVehicles[i].VehicleId))
+                        vMap[sceneVehicles[i].VehicleId] = sceneVehicles[i];
+
+                for (int i = 0; i < data.Vehicles.Count; i++)
+                {
+                    var savedV = data.Vehicles[i];
+                    if (savedV != null && vMap.TryGetValue(savedV.VehicleId, out var comp))
+                        comp.RestoreSnapshot(savedV);
+                }
+            }
+
             if (data.CropPlots != null && data.CropPlots.Count > 0)
             {
                 float offlineSeconds = 0f;
                 if (data.SavedAtUtcTicks > 0)
                 {
                     long deltaTicks = DateTime.UtcNow.Ticks - data.SavedAtUtcTicks;
-                    if (deltaTicks > 0)
-                    {
-                        offlineSeconds = Mathf.Min(86400f, (float)TimeSpan.FromTicks(deltaTicks).TotalSeconds);
-                    }
+                    if (deltaTicks > 0) offlineSeconds = Mathf.Min(86400f, (float)TimeSpan.FromTicks(deltaTicks).TotalSeconds);
                 }
 
                 var scenePlots = FindObjectsByType<CropPlot>(FindObjectsSortMode.None);
                 var lookup = new Dictionary<string, CropPlot>(scenePlots.Length);
                 for (int i = 0; i < scenePlots.Length; i++)
-                {
                     if (scenePlots[i] != null && !string.IsNullOrEmpty(scenePlots[i].PlotId))
-                    {
                         lookup[scenePlots[i].PlotId] = scenePlots[i];
-                    }
-                }
 
                 for (int i = 0; i < data.CropPlots.Count; i++)
                 {
                     var savedPlot = data.CropPlots[i];
                     if (savedPlot != null && lookup.TryGetValue(savedPlot.PlotId, out var plotComp))
-                    {
                         plotComp.RestoreSnapshot(savedPlot, offlineSeconds);
-                    }
                 }
+            }
+
+            if (chunkManager != null && playerController != null)
+            {
+                chunkManager.Configure(worldSeed, playerController.transform, survivalController, biomeGenerator);
             }
         }
 

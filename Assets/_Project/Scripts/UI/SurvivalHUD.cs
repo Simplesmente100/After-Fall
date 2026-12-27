@@ -8,7 +8,7 @@ using Afterfall.Weather;
 namespace Afterfall.UI
 {
     /// <summary>
-    /// Main Landscape Android HUD displaying survival vitals, time/weather, medical hints, radiation alert, and Stage 1+2 toasts.
+    /// Main Landscape Android HUD displaying survival vitals, time/weather/biome, medical hints, radiation alert, vehicle & Stage 1-3 toasts.
     /// </summary>
     public sealed class SurvivalHUD : MonoBehaviour
     {
@@ -33,7 +33,9 @@ namespace Afterfall.UI
         private int _currentDay = 1;
         private float _currentHour = 8f;
         private WeatherType _currentWeather = WeatherType.Clear;
+        private string _currentBiomeName = "Floresta Morta";
         private float _bodyTemp = 36.8f;
+        private string _vehicleStatusSuffix = string.Empty;
 
         public void Configure(
             Slider health, Slider hunger, Slider thirst, Slider stamina, Slider radiation,
@@ -68,6 +70,10 @@ namespace Afterfall.UI
             EventBus.Subscribe<CreatureKilledEvent>(OnCreatureKilled);
             EventBus.Subscribe<CombatHitEvent>(OnCombatHit);
             EventBus.Subscribe<FishingResultEvent>(OnFishingResult);
+            EventBus.Subscribe<TechUnlockedEvent>(OnTechUnlocked);
+            EventBus.Subscribe<VehicleStateChangedEvent>(OnVehicleStateChanged);
+            EventBus.Subscribe<WorldEventTriggeredEvent>(OnWorldEventTriggered);
+            EventBus.Subscribe<BiomeChangedEvent>(OnBiomeChanged);
         }
 
         private void OnDisable()
@@ -85,6 +91,10 @@ namespace Afterfall.UI
             EventBus.Unsubscribe<CreatureKilledEvent>(OnCreatureKilled);
             EventBus.Unsubscribe<CombatHitEvent>(OnCombatHit);
             EventBus.Unsubscribe<FishingResultEvent>(OnFishingResult);
+            EventBus.Unsubscribe<TechUnlockedEvent>(OnTechUnlocked);
+            EventBus.Unsubscribe<VehicleStateChangedEvent>(OnVehicleStateChanged);
+            EventBus.Unsubscribe<WorldEventTriggeredEvent>(OnWorldEventTriggered);
+            EventBus.Unsubscribe<BiomeChangedEvent>(OnBiomeChanged);
         }
 
         private void Start()
@@ -146,10 +156,7 @@ namespace Afterfall.UI
         {
             if (radiationAlertText == null) return;
             radiationAlertText.gameObject.SetActive(evt.InZone);
-            if (evt.InZone)
-            {
-                radiationAlertText.text = $"RADIAÇÃO: {evt.ZoneName} ({evt.IntensityPerSecond:0.0} mSv/s)";
-            }
+            if (evt.InZone) radiationAlertText.text = $"RADIAÇÃO: {evt.ZoneName} ({evt.IntensityPerSecond:0.0} mSv/s)";
         }
 
         private void OnTimeChanged(TimeOfDayChangedEvent evt) { _currentDay = evt.DayNumber; _currentHour = evt.HourOfDay; RefreshHeader(); }
@@ -162,6 +169,28 @@ namespace Afterfall.UI
         private void OnCreatureKilled(CreatureKilledEvent evt) => ShowNotification($"Abatido: {evt.DisplayName}");
         private void OnCombatHit(CombatHitEvent evt) => ShowNotification($"Acerto em {evt.TargetName} (-{evt.DamageDealt:0})");
         private void OnFishingResult(FishingResultEvent evt) => ShowNotification(evt.Message);
+        private void OnTechUnlocked(TechUnlockedEvent evt) => ShowNotification($"Tecnologia Desbloqueada: {evt.DisplayName}", 3.5f);
+        private void OnWorldEventTriggered(WorldEventTriggeredEvent evt) => ShowNotification(evt.RadioMessage, 5.0f);
+
+        private void OnBiomeChanged(BiomeChangedEvent evt)
+        {
+            _currentBiomeName = evt.DisplayNamePtBr;
+            RefreshHeader();
+            ShowNotification($"Bioma: {_currentBiomeName}", 2.2f);
+        }
+
+        private void OnVehicleStateChanged(VehicleStateChangedEvent evt)
+        {
+            _vehicleStatusSuffix = evt.IsDriving
+                ? $"  |  {evt.VehicleName} (Comb: {evt.FuelPercent:0}%)"
+                : string.Empty;
+            if (interactButtonRoot != null && evt.IsDriving)
+            {
+                interactButtonRoot.SetActive(true);
+                if (interactButtonLabel != null) interactButtonLabel.text = "Sair do Veículo";
+            }
+            RefreshHeader();
+        }
 
         public void ShowNotification(string message, float duration = 2.6f)
         {
@@ -176,7 +205,7 @@ namespace Afterfall.UI
             int hh = Mathf.FloorToInt(_currentHour);
             int mm = Mathf.FloorToInt((_currentHour - hh) * 60f);
             string weatherLabel = DynamicWeatherManager.FormatWeatherPtBr(_currentWeather);
-            statusHeaderText.text = $"Dia {_currentDay}  {hh:00}:{mm:00}  |  {weatherLabel}  |  Corpo: {_bodyTemp:0.0}°C";
+            statusHeaderText.text = $"Dia {_currentDay}  {hh:00}:{mm:00}  |  {_currentBiomeName}  |  {weatherLabel}  |  {_bodyTemp:0.0}°C{_vehicleStatusSuffix}";
         }
     }
 }

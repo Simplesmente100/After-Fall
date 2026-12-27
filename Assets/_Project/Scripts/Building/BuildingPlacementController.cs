@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Afterfall.Core;
 using Afterfall.Inventory;
+using Afterfall.Vehicles;
 
 namespace Afterfall.Building
 {
@@ -100,6 +101,7 @@ namespace Afterfall.Building
 
         public void EnterBuildMode(BuildingPieceDefinitionSO piece = null)
         {
+            if (DrivableVehicle.ActiveDrivenVehicle != null) return;
             EnsureInitialized();
             if (piece != null) _selectedPiece = piece;
             else if (_selectedPiece == null && buildingDatabase != null && buildingDatabase.pieces.Count > 0)

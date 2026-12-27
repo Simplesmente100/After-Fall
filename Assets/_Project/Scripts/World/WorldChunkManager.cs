@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Afterfall.Core;
+using Afterfall.Survival;
 
 namespace Afterfall.World
 {
@@ -11,8 +13,8 @@ namespace Afterfall.World
     }
 
     /// <summary>
-    /// Seed-based open-world chunk streaming foundation (2x2 km initial grid, expandable to 8x8 km+).
-    /// Tracks active, simplified, and distant simulation tiers per GDD Section 18.
+    /// Seed-based open-world chunk streaming & procedural biome coordinator (2x2 km expandable to 8x8 km+).
+    /// Feeds biome baseline temperature & radiation cleanly into SurvivalController without overwriting weather or zones.
     /// </summary>
     public sealed class WorldChunkManager : MonoBehaviour
     {
@@ -22,18 +24,31 @@ namespace Afterfall.World
         [SerializeField] private int activeRadiusChunks = 1;
         [SerializeField] private int simplifiedRadiusChunks = 2;
         [SerializeField] private Transform trackedTarget;
+        [SerializeField] private SurvivalController survivalController;
+        [SerializeField] private BiomeGenerator biomeGenerator;
 
         private Vector2Int _currentPlayerChunk = new Vector2Int(int.MinValue, int.MinValue);
+        private BiomeProfile _currentBiome;
         private readonly Dictionary<Vector2Int, ChunkSimulationTier> _chunkTiers = new Dictionary<Vector2Int, ChunkSimulationTier>();
 
         public int WorldSeed => worldSeed;
         public Vector2Int CurrentPlayerChunk => _currentPlayerChunk;
+        public BiomeProfile CurrentBiome => _currentBiome;
 
-        public void Configure(int seed, Transform playerTransform)
+        public void Configure(int seed, Transform playerTransform, SurvivalController survival = null, BiomeGenerator generator = null)
         {
             worldSeed = seed;
             trackedTarget = playerTransform;
-            RefreshChunkTiers();
+            if (survival != null) survivalController = survival;
+            if (generator != null) biomeGenerator = generator;
+            if (biomeGenerator != null) biomeGenerator.SetSeed(worldSeed);
+
+            if (trackedTarget != null)
+            {
+                _currentPlayerChunk = WorldToChunkCoord(trackedTarget.position);
+                RefreshChunkTiers();
+                ApplyCurrentChunkBiome();
+            }
         }
 
         private void Update()
@@ -44,6 +59,7 @@ namespace Afterfall.World
             {
                 _currentPlayerChunk = chunk;
                 RefreshChunkTiers();
+                ApplyCurrentChunkBiome();
             }
         }
 
@@ -57,6 +73,21 @@ namespace Afterfall.World
         public ChunkSimulationTier GetChunkTier(Vector2Int coord)
         {
             return _chunkTiers.TryGetValue(coord, out var tier) ? tier : ChunkSimulationTier.DistantStored;
+        }
+
+        private void ApplyCurrentChunkBiome()
+        {
+            _currentBiome = biomeGenerator != null
+                ? biomeGenerator.GetBiomeAtChunk(_currentPlayerChunk)
+                : BiomeModel.GetProfile(BiomeModel.GetBiomeForChunk(worldSeed, _currentPlayerChunk.x, _currentPlayerChunk.y));
+
+            if (survivalController != null)
+            {
+                survivalController.SetBiomeTemperatureOffset(_currentBiome.TemperatureOffsetCelsius);
+                survivalController.SetBiomeRadiationExposure(_currentBiome.RadiationBaselinePerSecond);
+            }
+
+            EventBus.Publish(new BiomeChangedEvent(_currentBiome.Type, _currentBiome.DisplayNamePtBr));
         }
 
         private void RefreshChunkTiers()

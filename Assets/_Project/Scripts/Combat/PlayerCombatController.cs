@@ -4,6 +4,7 @@ using Afterfall.Core;
 using Afterfall.Inventory;
 using Afterfall.Player;
 using Afterfall.Survival;
+using Afterfall.Vehicles;
 
 namespace Afterfall.Combat
 {
@@ -89,6 +90,7 @@ namespace Afterfall.Combat
             if (_cooldownTimer > 0f) return false;
             if (survivalController != null && survivalController.Model.IsDead) return false;
             if (buildingController != null && buildingController.IsBuildMode) return false;
+            if (DrivableVehicle.ActiveDrivenVehicle != null) return false;
 
             WeaponStatsData weapon = ResolveBestWeapon();
             if (survivalController != null && !survivalController.TryConsumeStamina(weapon.StaminaCost))

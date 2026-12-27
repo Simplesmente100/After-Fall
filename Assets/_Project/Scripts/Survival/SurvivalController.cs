@@ -17,7 +17,9 @@ namespace Afterfall.Survival
         private float _broadcastTimer;
         private float _zoneRadiationExposure;
         private float _weatherRadiationExposure;
+        private float _biomeRadiationExposure;
         private float _ambientTemperatureCelsius = 22f;
+        private float _biomeTemperatureOffsetCelsius;
         private float _externalWarmthOffsetCelsius;
         private bool _isSprinting;
 
@@ -30,8 +32,8 @@ namespace Afterfall.Survival
             }
         }
 
-        public float AmbientTemperatureCelsius => _ambientTemperatureCelsius + _externalWarmthOffsetCelsius;
-        public float CurrentRadiationExposure => _zoneRadiationExposure + _weatherRadiationExposure;
+        public float AmbientTemperatureCelsius => _ambientTemperatureCelsius + _biomeTemperatureOffsetCelsius + _externalWarmthOffsetCelsius;
+        public float CurrentRadiationExposure => _zoneRadiationExposure + _weatherRadiationExposure + _biomeRadiationExposure;
         public float CurrentHealth => Model.Health;
         public bool IsAlive => !Model.IsDead;
 
@@ -65,6 +67,8 @@ namespace Afterfall.Survival
         public void SetAmbientTemperature(float temperatureCelsius) => _ambientTemperatureCelsius = temperatureCelsius;
         public void SetRadiationExposure(float exposurePerSecond) => _zoneRadiationExposure = Mathf.Max(0f, exposurePerSecond);
         public void SetWeatherRadiationExposure(float exposurePerSecond) => _weatherRadiationExposure = Mathf.Max(0f, exposurePerSecond);
+        public void SetBiomeRadiationExposure(float exposurePerSecond) => _biomeRadiationExposure = Mathf.Max(0f, exposurePerSecond);
+        public void SetBiomeTemperatureOffset(float offsetCelsius) => _biomeTemperatureOffsetCelsius = offsetCelsius;
         public void AddWarmthOffset(float deltaCelsius) => _externalWarmthOffsetCelsius += deltaCelsius;
         public void RemoveWarmthOffset(float deltaCelsius) => _externalWarmthOffsetCelsius = Mathf.Max(0f, _externalWarmthOffsetCelsius - deltaCelsius);
 

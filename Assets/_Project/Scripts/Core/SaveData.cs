@@ -30,7 +30,7 @@ namespace Afterfall.Core
     [Serializable]
     public sealed class SaveData
     {
-        public int SchemaVersion = 2;
+        public int SchemaVersion = 3;
         public int WorldSeed = 20260401;
         public GameMode Mode = GameMode.SoloLastSurvivor;
         public int CurrentLifeNumber = 1;
@@ -44,6 +44,14 @@ namespace Afterfall.Core
         public List<LegacyDeathMarker> LegacyMarkers = new List<LegacyDeathMarker>();
         public List<PlacedBuildingRecord> Buildings = new List<PlacedBuildingRecord>();
         public List<CropPlotRecord> CropPlots = new List<CropPlotRecord>();
+
+        // Stage 3 Persistence
+        public List<PowerNodeRecord> PowerNodes = new List<PowerNodeRecord>();
+        public List<string> UnlockedTechIds = new List<string>();
+        public List<VehicleRecord> Vehicles = new List<VehicleRecord>();
+        public List<FactionRecord> Factions = new List<FactionRecord>();
+        public List<WorldEventRecord> ActiveWorldEvents = new List<WorldEventRecord>();
+
         public long SavedAtUtcTicks;
         public string SavedAtUtc;
     }

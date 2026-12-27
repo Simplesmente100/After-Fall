@@ -2,11 +2,12 @@ using UnityEngine;
 using UnityEngine.UI;
 using Afterfall.Bootstrap;
 using Afterfall.Player;
+using Afterfall.Vehicles;
 
 namespace Afterfall.UI
 {
     /// <summary>
-    /// Binds mobile HUD buttons at runtime and coordinates modal overlays with MobileInputState.
+    /// Binds mobile HUD buttons at runtime and coordinates modal overlays (Inventory, Crafting, Tech, Trade, Settings) with MobileInputState.
     /// </summary>
     public sealed class MobileHudBinder : MonoBehaviour
     {
@@ -16,6 +17,8 @@ namespace Afterfall.UI
         [SerializeField] private InventoryUI inventoryUI;
         [SerializeField] private CraftingUI craftingUI;
         [SerializeField] private BuildingUI buildingUI;
+        [SerializeField] private TechTreeUI techTreeUI;
+        [SerializeField] private TradeUI tradeUI;
         [SerializeField] private GraphicsSettingsUI graphicsSettingsUI;
         [SerializeField] private GameManager gameManager;
 
@@ -30,6 +33,7 @@ namespace Afterfall.UI
         [SerializeField] private Button inventoryButton;
         [SerializeField] private Button craftingButton;
         [SerializeField] private Button buildButton;
+        [SerializeField] private Button techButton;
         [SerializeField] private Button saveButton;
         [SerializeField] private Button graphicsButton;
         [SerializeField] private Button cameraToggleButton;
@@ -45,6 +49,8 @@ namespace Afterfall.UI
             InventoryUI invUi,
             CraftingUI craftUi,
             BuildingUI buildUi,
+            TechTreeUI techUi,
+            TradeUI tradeUi,
             GraphicsSettingsUI gfxUi,
             GameManager manager,
             Button sprintBtn,
@@ -55,6 +61,7 @@ namespace Afterfall.UI
             Button invBtn,
             Button craftBtn,
             Button buildBtn,
+            Button techBtn,
             Button saveBtn,
             Button gfxBtn,
             Button camBtn,
@@ -67,6 +74,8 @@ namespace Afterfall.UI
             inventoryUI = invUi;
             craftingUI = craftUi;
             buildingUI = buildUi;
+            techTreeUI = techUi;
+            tradeUI = tradeUi;
             graphicsSettingsUI = gfxUi;
             gameManager = manager;
             sprintButton = sprintBtn;
@@ -77,6 +86,7 @@ namespace Afterfall.UI
             inventoryButton = invBtn;
             craftingButton = craftBtn;
             buildButton = buildBtn;
+            techButton = techBtn;
             saveButton = saveBtn;
             graphicsButton = gfxBtn;
             cameraToggleButton = camBtn;
@@ -94,46 +104,28 @@ namespace Afterfall.UI
             if (attackButton != null && inputState != null) attackButton.onClick.AddListener(inputState.TriggerAttack);
 
             if (inventoryButton != null && inventoryUI != null)
-                inventoryButton.onClick.AddListener(() =>
-                {
-                    if (craftingUI != null) craftingUI.ClosePanel();
-                    if (buildingUI != null) buildingUI.ClosePanel();
-                    if (graphicsSettingsUI != null && graphicsSettingsUI.IsOpen) graphicsSettingsUI.TogglePanel();
-                    inventoryUI.TogglePanel();
-                    SyncModalState();
-                });
+                inventoryButton.onClick.AddListener(() => { CloseOtherPanels(exceptInventory: true); inventoryUI.TogglePanel(); SyncModalState(); });
 
             if (craftingButton != null && craftingUI != null)
-                craftingButton.onClick.AddListener(() =>
-                {
-                    if (inventoryUI != null) inventoryUI.ClosePanel();
-                    if (buildingUI != null) buildingUI.ClosePanel();
-                    if (graphicsSettingsUI != null && graphicsSettingsUI.IsOpen) graphicsSettingsUI.TogglePanel();
-                    craftingUI.TogglePanel();
-                    SyncModalState();
-                });
+                craftingButton.onClick.AddListener(() => { CloseOtherPanels(exceptCrafting: true); craftingUI.TogglePanel(); SyncModalState(); });
 
             if (buildButton != null && buildingUI != null)
                 buildButton.onClick.AddListener(() =>
                 {
-                    if (inventoryUI != null) inventoryUI.ClosePanel();
-                    if (craftingUI != null) craftingUI.ClosePanel();
-                    if (graphicsSettingsUI != null && graphicsSettingsUI.IsOpen) graphicsSettingsUI.TogglePanel();
+                    if (DrivableVehicle.ActiveDrivenVehicle != null) return;
+                    CloseOtherPanels(exceptBuilding: true);
                     buildingUI.TogglePanel();
                     SyncModalState();
                 });
+
+            if (techButton != null && techTreeUI != null)
+                techButton.onClick.AddListener(() => { CloseOtherPanels(exceptTech: true); techTreeUI.TogglePanel(); SyncModalState(); });
 
             if (saveButton != null && gameManager != null)
                 saveButton.onClick.AddListener(() => gameManager.SaveCurrentWorld());
 
             if (graphicsButton != null && graphicsSettingsUI != null)
-                graphicsButton.onClick.AddListener(() =>
-                {
-                    if (inventoryUI != null) inventoryUI.ClosePanel();
-                    if (craftingUI != null) craftingUI.ClosePanel();
-                    graphicsSettingsUI.TogglePanel();
-                    SyncModalState();
-                });
+                graphicsButton.onClick.AddListener(() => { CloseOtherPanels(exceptGraphics: true); graphicsSettingsUI.TogglePanel(); SyncModalState(); });
 
             if (cameraToggleButton != null && thirdPersonCamera != null)
                 cameraToggleButton.onClick.AddListener(thirdPersonCamera.TogglePerspective);
@@ -143,12 +135,29 @@ namespace Afterfall.UI
             if (presetHighButton != null && graphicsSettingsUI != null) presetHighButton.onClick.AddListener(graphicsSettingsUI.SetHigh);
         }
 
+        private void CloseOtherPanels(
+            bool exceptInventory = false,
+            bool exceptCrafting = false,
+            bool exceptBuilding = false,
+            bool exceptTech = false,
+            bool exceptGraphics = false)
+        {
+            if (!exceptInventory && inventoryUI != null) inventoryUI.ClosePanel();
+            if (!exceptCrafting && craftingUI != null) craftingUI.ClosePanel();
+            if (!exceptBuilding && buildingUI != null) buildingUI.ClosePanel();
+            if (!exceptTech && techTreeUI != null) techTreeUI.ClosePanel();
+            if (tradeUI != null && tradeUI.IsOpen) tradeUI.ClosePanel();
+            if (!exceptGraphics && graphicsSettingsUI != null && graphicsSettingsUI.IsOpen) graphicsSettingsUI.TogglePanel();
+        }
+
         private void SyncModalState()
         {
             if (inputState == null) return;
             bool modalOpen =
                 (inventoryUI != null && inventoryUI.IsOpen) ||
                 (craftingUI != null && craftingUI.IsOpen) ||
+                (techTreeUI != null && techTreeUI.IsOpen) ||
+                (tradeUI != null && tradeUI.IsOpen) ||
                 (graphicsSettingsUI != null && graphicsSettingsUI.IsOpen);
             inputState.SetModalBlocked(modalOpen);
         }

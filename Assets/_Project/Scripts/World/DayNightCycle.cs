@@ -4,7 +4,7 @@ using Afterfall.Core;
 namespace Afterfall.World
 {
     /// <summary>
-    /// 24-hour day/night lighting & ambient temperature controller.
+    /// 24-hour day/night lighting, sunlight factor (for solar panels), and ambient temperature controller.
     /// </summary>
     public sealed class DayNightCycle : MonoBehaviour
     {
@@ -20,21 +20,26 @@ namespace Afterfall.World
         public int DayNumber => dayNumber;
         public float CurrentHour => currentHour;
 
+        public float SunlightFactor
+        {
+            get
+            {
+                if (currentHour < 6f || currentHour > 18.5f) return 0f;
+                return Mathf.Sin(Mathf.InverseLerp(6f, 18.5f, currentHour) * Mathf.PI);
+            }
+        }
+
         public float BaseAmbientTemperatureCelsius
         {
             get
             {
-                // Peak warmth around 14:00, coldest around 02:00.
                 float radians = ((currentHour - 8f) / 24f) * Mathf.PI * 2f;
                 float t = (Mathf.Sin(radians) + 1f) * 0.5f;
                 return Mathf.Lerp(minNightTempCelsius, maxDayTempCelsius, t);
             }
         }
 
-        public void SetSunLight(Light directionalLight)
-        {
-            sunLight = directionalLight;
-        }
+        public void SetSunLight(Light directionalLight) => sunLight = directionalLight;
 
         public void SetTime(int day, float hour)
         {
@@ -71,11 +76,7 @@ namespace Afterfall.World
             float sunAngle = (currentHour / 24f) * 360f - 90f;
             sunLight.transform.rotation = Quaternion.Euler(sunAngle, 170f, 0f);
 
-            bool isDay = currentHour >= 6f && currentHour <= 18.5f;
-            float dayFactor = isDay
-                ? Mathf.Sin(Mathf.InverseLerp(6f, 18.5f, currentHour) * Mathf.PI)
-                : 0f;
-
+            float dayFactor = SunlightFactor;
             sunLight.intensity = Mathf.Lerp(0.12f, 1.35f, dayFactor);
             sunLight.color = Color.Lerp(new Color(0.35f, 0.45f, 0.7f), new Color(1f, 0.94f, 0.84f), dayFactor);
             RenderSettings.ambientLight = Color.Lerp(new Color(0.12f, 0.14f, 0.2f), new Color(0.45f, 0.48f, 0.52f), dayFactor);

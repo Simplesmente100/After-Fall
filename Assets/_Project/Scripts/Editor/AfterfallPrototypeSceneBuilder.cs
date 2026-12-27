@@ -19,6 +19,8 @@ using Afterfall.Building;
 using Afterfall.Combat;
 using Afterfall.Core;
 using Afterfall.Crafting;
+using Afterfall.Electricity;
+using Afterfall.Events;
 using Afterfall.Farming;
 using Afterfall.Inventory;
 using Afterfall.Medical;
@@ -28,14 +30,15 @@ using Afterfall.Radiation;
 using Afterfall.Resources;
 using Afterfall.Survival;
 using Afterfall.UI;
+using Afterfall.Vehicles;
 using Afterfall.Weather;
 using Afterfall.World;
 
 namespace Afterfall.Editor
 {
     /// <summary>
-    /// Generates all Stage 1 + Stage 2 ScriptableObjects, URP-safe materials, and a complete playable
-    /// 3D Android survival prototype scene (gathering, crafting, modular building, farming, hunting, fishing, AI combat, medical).
+    /// Generates all Stage 1 + Stage 2 + Stage 3 ScriptableObjects, URP-safe materials, and a complete playable
+    /// 3D Android open-world survival prototype scene.
     /// Menu: Afterfall > 2. Generate Playable Prototype Scene & Assets
     /// </summary>
     public static class AfterfallPrototypeSceneBuilder
@@ -46,6 +49,7 @@ namespace Afterfall.Editor
         private const string BuildingPath = "Assets/_Project/ScriptableObjects/Building";
         private const string FarmingPath = "Assets/_Project/ScriptableObjects/Farming";
         private const string CreaturesPath = "Assets/_Project/ScriptableObjects/Creatures";
+        private const string VehiclesPath = "Assets/_Project/ScriptableObjects/Vehicles";
         private const string ConfigPath = "Assets/_Project/ScriptableObjects/Config";
         private const string MaterialsPath = "Assets/_Project/Materials";
 
@@ -58,16 +62,21 @@ namespace Afterfall.Editor
             EnsureFolder(BuildingPath);
             EnsureFolder(FarmingPath);
             EnsureFolder(CreaturesPath);
+            EnsureFolder(VehiclesPath);
             EnsureFolder(ConfigPath);
             EnsureFolder(MaterialsPath);
 
-            // 1. Survival Config & Items (Stage 1 + Stage 2)
+            // 1. Survival Config & Items (Stages 1 + 2 + 3)
             var survivalConfig = CreateOrLoadAsset<SurvivalConfigSO>($"{ConfigPath}/DefaultSurvivalConfig.asset");
 
             var wood = CreateItem("wood", "Madeira", ItemCategory.Material, 30, 0.8f);
             var stone = CreateItem("stone", "Pedra", ItemCategory.Material, 30, 1.0f);
             var scrap = CreateItem("scrap", "Sucata Metálica", ItemCategory.Material, 25, 0.9f);
             var hide = CreateItem("hide", "Couro Animal", ItemCategory.Material, 20, 0.6f);
+            var fuelCan = CreateItem("fuel_can", "Galão de Combustível", ItemCategory.Material, 5, 3.5f);
+            var copperWire = CreateItem("copper_wire", "Fio de Cobre", ItemCategory.Electrical, 20, 0.3f);
+            var electronicParts = CreateItem("electronic_parts", "Componentes Eletrônicos", ItemCategory.Electrical, 15, 0.4f);
+            var batteryCell = CreateItem("battery_cell", "Célula de Bateria", ItemCategory.Electrical, 10, 1.2f);
             var berries = CreateItem("berries", "Frutas Silvestres", ItemCategory.Food, 15, 0.2f, consumable: true, hunger: 22f, thirst: 6f);
             var rawMeat = CreateItem("raw_meat", "Carne Crua", ItemCategory.Food, 10, 0.7f, consumable: true, hunger: 12f, radDelta: 3f);
             var cookedMeat = CreateItem("cooked_meat", "Carne Assada", ItemCategory.Food, 10, 0.6f, consumable: true, health: 12f, hunger: 45f);
@@ -92,28 +101,30 @@ namespace Afterfall.Editor
             var itemDb = CreateOrLoadAsset<ItemDatabaseSO>($"{ConfigPath}/ItemDatabase.asset");
             itemDb.items = new List<ItemDefinitionSO>
             {
-                wood, stone, scrap, hide, berries, rawMeat, cookedMeat, rawFish, cookedFish,
+                wood, stone, scrap, hide, fuelCan, copperWire, electronicParts, batteryCell,
+                berries, rawMeat, cookedMeat, rawFish, cookedFish,
                 cornSeed, corn, herbSeed, medHerb, cleanWater, dirtyWater,
                 bandage, splint, antibiotics, burnOintment, antiRad,
                 stoneAxe, stoneSpear, fishingRod, campfireKit
             };
             EditorUtility.SetDirty(itemDb);
 
-            // 2. Crafting Recipes (Stage 1 + Stage 2)
+            // 2. Crafting Recipes (Tier 1-2 unlocked by default; Tier 3 gated by Electricity Tech)
             var allRecipes = new List<CraftingRecipeSO>
             {
-                CreateRecipe("recipe_stone_axe", "Machado de Pedra", stoneAxe, 1, (wood, 3), (stone, 2)),
-                CreateRecipe("recipe_stone_spear", "Lança de Pedra", stoneSpear, 1, (wood, 3), (stone, 2)),
-                CreateRecipe("recipe_fishing_rod", "Vara de Pesca", fishingRod, 1, (wood, 2), (scrap, 1)),
-                CreateRecipe("recipe_campfire", "Kit de Fogueira", campfireKit, 1, (wood, 4), (stone, 3)),
-                CreateRecipe("recipe_bandage", "Bandagem Improvisada", bandage, 1, (berries, 1), (wood, 1)),
-                CreateRecipe("recipe_splint", "Tala Improvisada", splint, 1, (wood, 2), (hide, 1)),
-                CreateRecipe("recipe_antibiotics", "Antibióticos Naturais", antibiotics, 1, (medHerb, 2), (cleanWater, 1)),
-                CreateRecipe("recipe_burn_ointment", "Pomada p/ Queimaduras", burnOintment, 1, (medHerb, 1), (berries, 1)),
-                CreateRecipe("recipe_clean_water", "Purificar Água", cleanWater, 1, (dirtyWater, 1), (wood, 1))
+                CreateRecipe("recipe_stone_axe", "Machado de Pedra", stoneAxe, 1, 1, (wood, 3), (stone, 2)),
+                CreateRecipe("recipe_stone_spear", "Lança de Pedra", stoneSpear, 1, 1, (wood, 3), (stone, 2)),
+                CreateRecipe("recipe_fishing_rod", "Vara de Pesca", fishingRod, 1, 1, (wood, 2), (scrap, 1)),
+                CreateRecipe("recipe_campfire", "Kit de Fogueira", campfireKit, 1, 1, (wood, 4), (stone, 3)),
+                CreateRecipe("recipe_bandage", "Bandagem Improvisada", bandage, 1, 1, (berries, 1), (wood, 1)),
+                CreateRecipe("recipe_splint", "Tala Improvisada", splint, 1, 1, (wood, 2), (hide, 1)),
+                CreateRecipe("recipe_antibiotics", "Antibióticos Naturais", antibiotics, 1, 2, (medHerb, 2), (cleanWater, 1)),
+                CreateRecipe("recipe_burn_ointment", "Pomada p/ Queimaduras", burnOintment, 1, 1, (medHerb, 1), (berries, 1)),
+                CreateRecipe("recipe_clean_water", "Purificar Água", cleanWater, 1, 1, (dirtyWater, 1), (wood, 1)),
+                CreateRecipe("recipe_battery_cell", "Célula de Bateria (Nível 3)", batteryCell, 1, 3, (copperWire, 2), (electronicParts, 1), (scrap, 2))
             };
 
-            // 3. Stage 2 Building Pieces & Database
+            // 3. Building Pieces & Database
             var buildingDb = CreateOrLoadAsset<BuildingDatabaseSO>($"{ConfigPath}/BuildingDatabase.asset");
             buildingDb.pieces = new List<BuildingPieceDefinitionSO>
             {
@@ -128,17 +139,23 @@ namespace Afterfall.Editor
             };
             EditorUtility.SetDirty(buildingDb);
 
-            // 4. Stage 2 Crops
+            // 4. Crops, Creatures & Vehicles
             var cropCorn = CreateCrop("corn", "Milho", cornSeed, corn, 2, 1, 150f, new Color(0.86f, 0.74f, 0.20f));
             var cropHerb = CreateCrop("medicinal_herb", "Erva Medicinal", herbSeed, medHerb, 2, 1, 120f, new Color(0.22f, 0.75f, 0.52f));
             var allCrops = new List<CropDefinitionSO> { cropCorn, cropHerb };
 
-            // 5. Stage 2 Creatures
             var deerDef = CreateCreature("wild_deer", "Cervo Selvagem", 45f, 2.4f, 6.2f, 11f, 16f, 1.8f, 6f, false, true, MedicalCondition.None, 0f, new Color(0.62f, 0.44f, 0.28f), new Vector3(1.0f, 1.1f, 1.5f), (rawMeat, 2, 3, 1.0f), (hide, 1, 2, 0.9f));
             var infectedDef = CreateCreature("infected_stalker", "Infectado", 65f, 2.0f, 4.6f, 12f, 18f, 2.0f, 14f, true, false, MedicalCondition.Infected, 0.4f, new Color(0.35f, 0.45f, 0.30f), new Vector3(0.85f, 1.7f, 0.85f), (scrap, 1, 2, 0.7f), (bandage, 1, 1, 0.35f));
-            var mutantDef = CreateCreature("irradiated_mutant", "Mutante Irradiado", 110f, 2.2f, 5.2f, 14f, 20f, 2.3f, 20f, true, false, MedicalCondition.Bleeding, 0.5f, new Color(0.55f, 0.65f, 0.20f), new Vector3(1.25f, 2.0f, 1.25f), (antiRad, 1, 2, 0.8f), (scrap, 2, 3, 0.9f));
+            var mutantDef = CreateCreature("irradiated_mutant", "Mutante Irradiado", 110f, 2.2f, 5.2f, 14f, 20f, 2.3f, 20f, true, false, MedicalCondition.Bleeding, 0.5f, new Color(0.55f, 0.65f, 0.20f), new Vector3(1.25f, 2.0f, 1.25f), (antiRad, 1, 2, 0.8f), (electronicParts, 1, 2, 0.85f));
 
-            // 6. Materials
+            var pickupDef = CreateOrLoadAsset<VehicleDefinitionSO>($"{VehiclesPath}/Vehicle_Pickup.asset");
+            pickupDef.vehicleId = "pickup_1";
+            pickupDef.displayName = "Caminhonete Abandonada";
+            pickupDef.initialDurability = 15f; // Needs 1 repair with 2 Scrap before driving
+            pickupDef.initialFuel = 35f;
+            EditorUtility.SetDirty(pickupDef);
+
+            // 5. Materials
             var matGround = CreateMaterial("Mat_Ground", new Color(0.32f, 0.36f, 0.25f));
             var matTrunk = CreateMaterial("Mat_Trunk", new Color(0.36f, 0.24f, 0.15f));
             var matLeaves = CreateMaterial("Mat_Leaves", new Color(0.20f, 0.38f, 0.18f));
@@ -151,8 +168,11 @@ namespace Afterfall.Editor
             var matRadZone = CreateMaterial("Mat_RadZone", new Color(0.58f, 0.72f, 0.18f));
             var matPlayer = CreateMaterial("Mat_Survivor", new Color(0.24f, 0.32f, 0.42f));
             var matPack = CreateMaterial("Mat_Backpack", new Color(0.42f, 0.30f, 0.18f));
+            var matPower = CreateMaterial("Mat_PowerHardware", new Color(0.20f, 0.34f, 0.54f));
+            var matVehicle = CreateMaterial("Mat_PickupTruck", new Color(0.54f, 0.28f, 0.20f));
+            var matNpc = CreateMaterial("Mat_TraderNpc", new Color(0.28f, 0.52f, 0.44f));
 
-            // 7. Create Scene
+            // 6. Create Scene & Core Systems
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var sunGo = new GameObject("Directional Sun");
@@ -167,7 +187,12 @@ namespace Afterfall.Editor
             var dayNight = systemsGo.AddComponent<DayNightCycle>();
             dayNight.SetSunLight(sun);
             var weather = systemsGo.AddComponent<DynamicWeatherManager>();
+            var biomeGen = systemsGo.AddComponent<BiomeGenerator>();
             var chunkManager = systemsGo.AddComponent<WorldChunkManager>();
+            var powerGrid = systemsGo.AddComponent<PowerGridManager>();
+            powerGrid.Configure(dayNight, weather);
+            var communityManager = systemsGo.AddComponent<CommunityManager>();
+            var worldEventManager = systemsGo.AddComponent<WorldEventManager>();
             var saveManager = systemsGo.AddComponent<JsonSaveManager>();
 
             var worldRoot = new GameObject("World_Environment");
@@ -176,7 +201,7 @@ namespace Afterfall.Editor
             ground.name = "Ground_Main";
             ground.transform.SetParent(worldRoot.transform);
             ground.transform.position = Vector3.zero;
-            ground.transform.localScale = new Vector3(16f, 1f, 16f);
+            ground.transform.localScale = new Vector3(24f, 1f, 24f); // 240x240m prototype sector
             ground.GetComponent<Renderer>().sharedMaterial = matGround;
 #if AFTERFALL_AI_NAV
             var navSurface = ground.AddComponent<NavMeshSurface>();
@@ -208,7 +233,10 @@ namespace Afterfall.Editor
             for (int i = 0; i < bushPositions.Length; i++)
                 SpawnBush(worldRoot.transform, $"BerryBush_{i + 1}", bushPositions[i], berries, matBerry);
 
-            SpawnCrate(worldRoot.transform, "Crate_Scrap_1", new Vector3(12, 0.5f, 2), "Caixa de Sucata", scrap, 3, matCrate);
+            SpawnCrate(worldRoot.transform, "Crate_Scrap_1", new Vector3(12, 0.5f, 2), "Caixa de Sucata", scrap, 4, matCrate);
+            SpawnCrate(worldRoot.transform, "Crate_Fuel_1", new Vector3(10, 0.5f, 5), "Galões de Combustível", fuelCan, 2, matCrate);
+            SpawnCrate(worldRoot.transform, "Crate_Electronics_1", new Vector3(15, 0.5f, 4), "Caixa de Eletrônicos", electronicParts, 3, matCrate);
+            SpawnCrate(worldRoot.transform, "Crate_Copper_1", new Vector3(14, 0.5f, 0), "Bobinas de Cobre", copperWire, 3, matCrate);
             SpawnCrate(worldRoot.transform, "Crate_Medical_1", new Vector3(-9, 0.5f, -1), "Kit Médico Abandonado", bandage, 2, matCrate);
             SpawnCrate(worldRoot.transform, "Crate_Water_1", new Vector3(4, 0.5f, -8), "Cantis Abandonados", dirtyWater, 2, matCrate);
             SpawnCrate(worldRoot.transform, "Crate_Seeds_1", new Vector3(-3, 0.5f, -6), "Sementes de Milho", cornSeed, 3, matCrate);
@@ -233,11 +261,32 @@ namespace Afterfall.Editor
             fishingGo.GetComponent<Collider>().isTrigger = true;
             fishingGo.AddComponent<FishingSpot>().Configure("Deck do Lago", rawFish);
 
-            // Stage 2 Crop Plots (Farmable Area)
+            // Crop Plots
             for (int i = 0; i < 3; i++)
-            {
                 SpawnCropPlot(worldRoot.transform, $"plot_{i + 1}", new Vector3(-4f + i * 2.4f, 0.06f, -11f), allCrops, matSoil, matCrop, weather);
-            }
+
+            // Stage 3 Power Grid Outpost (Solar Panel, Fuel Generator, Battery Bank, Powered Worklight)
+            SpawnPowerNode(worldRoot.transform, "SolarPanel_1", new Vector3(-6f, 0.6f, 4f), new Vector3(1.8f, 0.2f, 1.2f), "Painel Solar", PowerNodeType.SolarPanel, 80f, 0f, 0f, 0f, 1, false, matPower, powerGrid);
+            SpawnPowerNode(worldRoot.transform, "Generator_1", new Vector3(-8f, 0.6f, 4f), new Vector3(1.2f, 1.0f, 1.0f), "Gerador a Combustível", PowerNodeType.FuelGenerator, 150f, 0f, 0f, 35f, 1, false, matCrate, powerGrid);
+            SpawnPowerNode(worldRoot.transform, "BatteryBank_1", new Vector3(-7f, 0.5f, 6f), new Vector3(1.0f, 0.9f, 0.8f), "Banco de Baterias", PowerNodeType.BatteryBank, 0f, 0f, 200f, 0f, 1, false, matPower, powerGrid);
+            SpawnPowerNode(worldRoot.transform, "Worklight_1", new Vector3(-5f, 1.4f, 6f), new Vector3(0.35f, 2.6f, 0.35f), "Holofote da Base", PowerNodeType.Worklight, 0f, 40f, 0f, 0f, 3, true, matRock, powerGrid);
+
+            // Stage 3 Broken Pickup Truck (Repairable & Drivable)
+            var truckGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            truckGo.name = "Vehicle_PickupTruck";
+            truckGo.transform.SetParent(worldRoot.transform);
+            truckGo.transform.position = new Vector3(9f, 0.75f, -2f);
+            truckGo.transform.localScale = new Vector3(2.2f, 1.5f, 4.4f);
+            truckGo.GetComponent<Renderer>().sharedMaterial = matVehicle;
+            truckGo.AddComponent<DrivableVehicle>().Configure(pickupDef, "pickup_1");
+
+            // Stage 3 Friendly Trader NPC
+            var npcGo = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            npcGo.name = "NPC_Trader_Elias";
+            npcGo.transform.SetParent(worldRoot.transform);
+            npcGo.transform.position = new Vector3(-2f, 1.0f, 5f);
+            npcGo.GetComponent<Renderer>().sharedMaterial = matNpc;
+            npcGo.AddComponent<SurvivorNpcAI>().Configure("Mercador Elias", "traders_guild", communityManager);
 
             // Radiation Zone + Rare Anti-Rad Crate
             var radZoneGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -250,19 +299,17 @@ namespace Afterfall.Editor
             radZoneGo.AddComponent<RadiationZone>().Configure("Ruína Industrial", 4.0f);
             SpawnCrate(worldRoot.transform, "Crate_AntiRad_Rare", new Vector3(24f, 0.5f, 6f), "Caixa Militar Anti-Rad", antiRad, 2, matCrate);
 
-            // Stage 2 Wildlife & Hostile Creatures
+            // Wildlife & Hostile Creatures
             SpawnCreature(worldRoot.transform, "WildDeer_1", new Vector3(-18f, 0.8f, 14f), deerDef);
             SpawnCreature(worldRoot.transform, "WildDeer_2", new Vector3(12f, 0.8f, 22f), deerDef);
             SpawnCreature(worldRoot.transform, "Infected_1", new Vector3(18f, 0.9f, -12f), infectedDef);
             SpawnCreature(worldRoot.transform, "Mutant_1", new Vector3(26f, 1.0f, 10f), mutantDef);
 
-            // 8. Third-Person Survivor Rig
+            // 7. Third-Person Survivor Rig
             var playerGo = new GameObject("Player_Survivor");
             playerGo.transform.position = new Vector3(0f, 1.2f, 0f);
             var cc = playerGo.AddComponent<CharacterController>();
-            cc.height = 1.8f;
-            cc.radius = 0.38f;
-            cc.center = new Vector3(0f, 0.9f, 0f);
+            cc.height = 1.8f; cc.radius = 0.38f; cc.center = new Vector3(0f, 0.9f, 0f);
 
             var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "BodyMesh";
@@ -285,6 +332,8 @@ namespace Afterfall.Editor
             survival.SetConfig(survivalConfig);
             var inventory = playerGo.AddComponent<InventoryController>();
             inventory.SetDatabase(itemDb);
+            var techTree = playerGo.AddComponent<TechTreeController>();
+            techTree.Configure(inventory);
             var crafting = playerGo.AddComponent<CraftingController>();
             crafting.Configure(inventory, allRecipes);
             var medical = playerGo.AddComponent<MedicalSystem>();
@@ -309,24 +358,28 @@ namespace Afterfall.Editor
             combatController.Configure(mobileInput, survival, inventory, buildingController);
 
             weather.Configure(dayNight, survival);
-            gameManager.ConfigureReferences(tpController, survival, inventory, buildingController, dayNight, weather, chunkManager, saveManager);
+            worldEventManager.Configure(playerGo.transform);
+            gameManager.ConfigureReferences(
+                tpController, survival, inventory, buildingController,
+                powerGrid, techTree, communityManager, worldEventManager, biomeGen,
+                dayNight, weather, chunkManager, saveManager);
 
-            // 9. Android Landscape Mobile HUD Canvas + EventSystem
-            BuildMobileCanvas(mobileInput, tpCam, survival, inventory, crafting, buildingController, gameManager);
+            // 8. Android Landscape Mobile HUD Canvas + EventSystem
+            BuildMobileCanvas(mobileInput, tpCam, survival, inventory, crafting, buildingController, techTree, communityManager, gameManager);
             BuildEventSystem();
 
-            // 10. Save Scene & Register in Build Settings
+            // 9. Save Scene & Register in Build Settings
             EditorSceneManager.SaveScene(scene, PrototypeScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(PrototypeScenePath, true) };
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[Afterfall] Playable Stage 2 Prototype generated at {PrototypeScenePath}");
+            Debug.Log($"[Afterfall] Playable Stage 3 Prototype generated at {PrototypeScenePath}");
             EditorUtility.DisplayDialog(
-                "AFTERFALL — Protótipo Etapa 2 Gerado",
-                "Cena jogável 3D (Etapa 1 + Etapa 2: Construção, Agricultura, Caça, Pesca, Criaturas IA, Combate e Sistema Médico) gerada com sucesso!\n\n" +
-                "• Play no Editor: WASD + Mouse Direito + E (Interagir) + F (Atacar)\n" +
+                "AFTERFALL — Protótipo Etapa 3 Gerado",
+                "Cena jogável 3D completa (Etapas 1 + 2 + 3: Energia Elétrica, Árvore Tecnológica, Veículos, NPCs/Comércio, Eventos Mundiais e Biomas Procedurais) gerada com sucesso!\n\n" +
+                "• Play no Editor: WASD + Mouse Direito + E (Interagir/Dirigir/Negociar) + F (Atacar)\n" +
                 "• Build Android: execute 'Afterfall > 3. Build Android APK (Prototype)'.",
                 "OK");
         }
@@ -338,6 +391,8 @@ namespace Afterfall.Editor
             InventoryController inventory,
             CraftingController crafting,
             BuildingPlacementController building,
+            TechTreeController techTree,
+            CommunityManager community,
             GameManager gameManager)
         {
             Font font = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -353,10 +408,8 @@ namespace Afterfall.Editor
             var camPadGo = new GameObject("TouchCameraPad", typeof(RectTransform), typeof(Image), typeof(TouchCameraPad));
             camPadGo.transform.SetParent(canvasGo.transform, false);
             var camPadRt = camPadGo.GetComponent<RectTransform>();
-            camPadRt.anchorMin = new Vector2(0.35f, 0f);
-            camPadRt.anchorMax = new Vector2(1f, 1f);
-            camPadRt.offsetMin = Vector2.zero;
-            camPadRt.offsetMax = Vector2.zero;
+            camPadRt.anchorMin = new Vector2(0.35f, 0f); camPadRt.anchorMax = Vector2.one;
+            camPadRt.offsetMin = Vector2.zero; camPadRt.offsetMax = Vector2.zero;
             camPadGo.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
             camPadGo.GetComponent<TouchCameraPad>().Configure(input);
 
@@ -369,17 +422,16 @@ namespace Afterfall.Editor
             var radBar = CreateVitalBar(vitalsPanel, "Radiação", 4, new Color(0.76f, 0.82f, 0.18f), font);
             radBar.value = 0f;
 
-            var statusHeader = CreateLabel(canvasGo.transform, "StatusHeader", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(720f, 34f), font, 20, TextAnchor.MiddleCenter, Color.white);
-            var conditionsLbl = CreateLabel(canvasGo.transform, "ConditionsText", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(760f, 28f), font, 17, TextAnchor.MiddleCenter, new Color(1f, 0.75f, 0.35f));
+            var statusHeader = CreateLabel(canvasGo.transform, "StatusHeader", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(900f, 34f), font, 19, TextAnchor.MiddleCenter, Color.white);
+            var conditionsLbl = CreateLabel(canvasGo.transform, "ConditionsText", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -60f), new Vector2(820f, 28f), font, 17, TextAnchor.MiddleCenter, new Color(1f, 0.75f, 0.35f));
             var radAlertLbl = CreateLabel(canvasGo.transform, "RadiationAlert", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -94f), new Vector2(680f, 32f), font, 20, TextAnchor.MiddleCenter, new Color(0.95f, 0.95f, 0.25f));
-            var toastLbl = CreateLabel(canvasGo.transform, "ToastNotification", new Vector2(0.5f, 0.22f), new Vector2(0.5f, 0.22f), Vector2.zero, new Vector2(700f, 36f), font, 21, TextAnchor.MiddleCenter, new Color(0.9f, 1f, 0.85f));
+            var toastLbl = CreateLabel(canvasGo.transform, "ToastNotification", new Vector2(0.5f, 0.22f), new Vector2(0.5f, 0.22f), Vector2.zero, new Vector2(820f, 40f), font, 20, TextAnchor.MiddleCenter, new Color(0.9f, 1f, 0.85f));
 
             // Virtual Joystick
             var joyBg = new GameObject("VirtualJoystick", typeof(RectTransform), typeof(Image), typeof(VirtualJoystick));
             joyBg.transform.SetParent(canvasGo.transform, false);
             var joyBgRt = joyBg.GetComponent<RectTransform>();
-            joyBgRt.anchorMin = Vector2.zero;
-            joyBgRt.anchorMax = Vector2.zero;
+            joyBgRt.anchorMin = Vector2.zero; joyBgRt.anchorMax = Vector2.zero;
             joyBgRt.pivot = new Vector2(0.5f, 0.5f);
             joyBgRt.anchoredPosition = new Vector2(180f, 175f);
             joyBgRt.sizeDelta = new Vector2(190f, 190f);
@@ -387,57 +439,61 @@ namespace Afterfall.Editor
 
             var joyKnob = new GameObject("Handle", typeof(RectTransform), typeof(Image));
             joyKnob.transform.SetParent(joyBg.transform, false);
-            var knobRt = joyKnob.GetComponent<RectTransform>();
-            knobRt.sizeDelta = new Vector2(78f, 78f);
+            joyKnob.GetComponent<RectTransform>().sizeDelta = new Vector2(78f, 78f);
             joyKnob.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.55f);
-            joyBg.GetComponent<VirtualJoystick>().Configure(joyBgRt, knobRt, input);
+            joyBg.GetComponent<VirtualJoystick>().Configure(joyBgRt, joyKnob.GetComponent<RectTransform>(), input);
 
             // Action Buttons (Bottom-Right)
             var attackBtn = CreateHudButton(canvasGo.transform, "BtnAttack", "ATACAR", new Vector2(1f, 0f), new Vector2(-120f, 125f), new Vector2(140f, 95f), new Color(0.72f, 0.20f, 0.20f, 0.90f), font);
             var jumpBtn = CreateHudButton(canvasGo.transform, "BtnJump", "PULAR", new Vector2(1f, 0f), new Vector2(-280f, 125f), new Vector2(130f, 88f), new Color(0.22f, 0.42f, 0.62f, 0.85f), font);
             var sprintBtn = CreateHudButton(canvasGo.transform, "BtnSprint", "CORRER", new Vector2(1f, 0f), new Vector2(-280f, 230f), new Vector2(130f, 76f), new Color(0.26f, 0.52f, 0.34f, 0.85f), font);
             var crouchBtn = CreateHudButton(canvasGo.transform, "BtnCrouch", "AGACHAR", new Vector2(1f, 0f), new Vector2(-120f, 235f), new Vector2(140f, 76f), new Color(0.45f, 0.38f, 0.24f, 0.85f), font);
-            var interactBtn = CreateHudButton(canvasGo.transform, "BtnInteract", "INTERAGIR", new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(400f, 74f), new Color(0.18f, 0.58f, 0.34f, 0.92f), font);
+            var interactBtn = CreateHudButton(canvasGo.transform, "BtnInteract", "INTERAGIR", new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(440f, 74f), new Color(0.18f, 0.58f, 0.34f, 0.92f), font);
 
             // Utility Buttons (Top-Right)
-            var invBtn = CreateHudButton(canvasGo.transform, "BtnInventory", "MOCHILA", new Vector2(1f, 1f), new Vector2(-95f, -52f), new Vector2(145f, 54f), new Color(0.2f, 0.24f, 0.3f, 0.88f), font);
-            var craftBtn = CreateHudButton(canvasGo.transform, "BtnCraft", "CRAFT", new Vector2(1f, 1f), new Vector2(-250f, -52f), new Vector2(145f, 54f), new Color(0.2f, 0.24f, 0.3f, 0.88f), font);
-            var buildBtn = CreateHudButton(canvasGo.transform, "BtnBuild", "CONSTRUIR", new Vector2(1f, 1f), new Vector2(-95f, -116f), new Vector2(145f, 54f), new Color(0.46f, 0.32f, 0.16f, 0.90f), font);
-            var saveBtn = CreateHudButton(canvasGo.transform, "BtnSave", "SALVAR", new Vector2(1f, 1f), new Vector2(-250f, -116f), new Vector2(145f, 54f), new Color(0.2f, 0.42f, 0.32f, 0.88f), font);
-            var gfxBtn = CreateHudButton(canvasGo.transform, "BtnGraphics", "GRÁFICOS", new Vector2(1f, 1f), new Vector2(-95f, -178f), new Vector2(145f, 48f), new Color(0.28f, 0.24f, 0.34f, 0.88f), font);
-            var camBtn = CreateHudButton(canvasGo.transform, "BtnCam", "1ª/3ª PESSOA", new Vector2(1f, 1f), new Vector2(-250f, -178f), new Vector2(145f, 48f), new Color(0.22f, 0.22f, 0.26f, 0.85f), font);
+            var invBtn = CreateHudButton(canvasGo.transform, "BtnInventory", "MOCHILA", new Vector2(1f, 1f), new Vector2(-95f, -52f), new Vector2(145f, 52f), new Color(0.2f, 0.24f, 0.3f, 0.88f), font);
+            var craftBtn = CreateHudButton(canvasGo.transform, "BtnCraft", "CRAFT", new Vector2(1f, 1f), new Vector2(-250f, -52f), new Vector2(145f, 52f), new Color(0.2f, 0.24f, 0.3f, 0.88f), font);
+            var buildBtn = CreateHudButton(canvasGo.transform, "BtnBuild", "CONSTRUIR", new Vector2(1f, 1f), new Vector2(-95f, -112f), new Vector2(145f, 52f), new Color(0.46f, 0.32f, 0.16f, 0.90f), font);
+            var techBtn = CreateHudButton(canvasGo.transform, "BtnTech", "TECNOLOGIA", new Vector2(1f, 1f), new Vector2(-250f, -112f), new Vector2(145f, 52f), new Color(0.20f, 0.36f, 0.52f, 0.90f), font);
+            var saveBtn = CreateHudButton(canvasGo.transform, "BtnSave", "SALVAR", new Vector2(1f, 1f), new Vector2(-95f, -172f), new Vector2(145f, 48f), new Color(0.2f, 0.42f, 0.32f, 0.88f), font);
+            var gfxBtn = CreateHudButton(canvasGo.transform, "BtnGraphics", "GRÁFICOS", new Vector2(1f, 1f), new Vector2(-250f, -172f), new Vector2(145f, 48f), new Color(0.28f, 0.24f, 0.34f, 0.88f), font);
+            var camBtn = CreateHudButton(canvasGo.transform, "BtnCam", "1ª/3ª PESSOA", new Vector2(1f, 1f), new Vector2(-172f, -228f), new Vector2(300f, 44f), new Color(0.22f, 0.22f, 0.26f, 0.85f), font);
 
             var hud = canvasGo.AddComponent<SurvivalHUD>();
             hud.Configure(healthBar, hungerBar, thirstBar, staminaBar, radBar, statusHeader, conditionsLbl, radAlertLbl, toastLbl, interactBtn.gameObject, interactBtn.GetComponentInChildren<Text>());
 
-            // Inventory Panel
+            // Panels: Inventory, Crafting, Building, TechTree, Trade, Graphics, Death
             var invPanel = CreateOverlayPanel(canvasGo.transform, "InventoryPanel", "INVENTÁRIO", font, out Text invHeader, out Transform invContent);
             var invUi = canvasGo.AddComponent<InventoryUI>();
             invUi.Configure(invPanel.gameObject, invHeader, invContent, inventory, survival);
             invPanel.gameObject.SetActive(false);
 
-            // Crafting Panel
             var craftPanel = CreateOverlayPanel(canvasGo.transform, "CraftingPanel", "FABRICAÇÃO (CRAFTING)", font, out _, out Transform craftContent);
             var craftUi = canvasGo.AddComponent<CraftingUI>();
             craftUi.Configure(craftPanel.gameObject, craftContent, crafting, inventory);
             craftPanel.gameObject.SetActive(false);
 
-            // Stage 2 Building Panel (docked left-center so player sees 3D ghost preview)
+            var techPanel = CreateOverlayPanel(canvasGo.transform, "TechTreePanel", "ÁRVORE TECNOLÓGICA", font, out _, out Transform techContent);
+            var techUi = canvasGo.AddComponent<TechTreeUI>();
+            techUi.Configure(techPanel.gameObject, techContent, techTree, inventory);
+            techPanel.gameObject.SetActive(false);
+
+            var tradePanel = CreateOverlayPanel(canvasGo.transform, "TradePanel", "COMÉRCIO COM SOBREVIVENTES", font, out Text tradeHeader, out Transform tradeContent);
+            var tradeCloseBtn = CreateHudButton(tradePanel, "BtnCloseTrade", "FECHAR", new Vector2(1f, 1f), new Vector2(-72f, -32f), new Vector2(110f, 40f), new Color(0.58f, 0.22f, 0.22f, 0.95f), font);
+            var tradeUi = canvasGo.AddComponent<TradeUI>();
+            tradeUi.Configure(tradePanel.gameObject, tradeHeader, tradeContent, tradeCloseBtn, community, inventory, input);
+            tradePanel.gameObject.SetActive(false);
+
             var buildPanel = CreatePanel(canvasGo.transform, "BuildingPanel", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(260f, 0f), new Vector2(480f, 470f), new Color(0.08f, 0.1f, 0.13f, 0.90f));
             var buildHeader = CreateLabel(buildPanel, "BuildHeader", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -26f), new Vector2(450f, 32f), font, 17, TextAnchor.MiddleCenter, Color.white);
             var buildListGo = new GameObject("BuildList", typeof(RectTransform), typeof(VerticalLayoutGroup));
             buildListGo.transform.SetParent(buildPanel, false);
             var blRt = buildListGo.GetComponent<RectTransform>();
-            blRt.anchorMin = new Vector2(0f, 0f);
-            blRt.anchorMax = new Vector2(1f, 1f);
-            blRt.offsetMin = new Vector2(14f, 74f);
-            blRt.offsetMax = new Vector2(-14f, -52f);
+            blRt.anchorMin = Vector2.zero; blRt.anchorMax = Vector2.one;
+            blRt.offsetMin = new Vector2(14f, 74f); blRt.offsetMax = new Vector2(-14f, -52f);
             var blVlg = buildListGo.GetComponent<VerticalLayoutGroup>();
-            blVlg.spacing = 4f;
-            blVlg.childControlWidth = true;
-            blVlg.childControlHeight = false;
-            blVlg.childForceExpandWidth = true;
-            blVlg.childForceExpandHeight = false;
+            blVlg.spacing = 4f; blVlg.childControlWidth = true; blVlg.childControlHeight = false;
+            blVlg.childForceExpandWidth = true; blVlg.childForceExpandHeight = false;
 
             var bRotBtn = CreateHudButton(buildPanel, "BtnRotate", "GIRAR", new Vector2(0.5f, 0f), new Vector2(-168f, 38f), new Vector2(104f, 48f), new Color(0.24f, 0.36f, 0.52f, 0.95f), font);
             var bSnapBtn = CreateHudButton(buildPanel, "BtnSnap", "GRADE", new Vector2(0.5f, 0f), new Vector2(-56f, 38f), new Vector2(104f, 48f), new Color(0.36f, 0.32f, 0.48f, 0.95f), font);
@@ -448,7 +504,6 @@ namespace Afterfall.Editor
             buildUi.Configure(buildPanel.gameObject, buildListGo.transform, buildHeader, bRotBtn, bSnapBtn, bPlaceBtn, bCancelBtn, building, inventory);
             buildPanel.gameObject.SetActive(false);
 
-            // Graphics Settings Panel
             var gfxPanel = CreatePanel(canvasGo.transform, "GraphicsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 260f), new Color(0.08f, 0.1f, 0.13f, 0.94f));
             var gfxTitle = CreateLabel(gfxPanel, "Title", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(520f, 40f), font, 22, TextAnchor.MiddleCenter, Color.white);
             gfxTitle.text = "PERFIL GRÁFICO ANDROID";
@@ -460,7 +515,6 @@ namespace Afterfall.Editor
             gfxUi.Configure(gfxPanel.gameObject, gfxActiveLbl);
             gfxPanel.gameObject.SetActive(false);
 
-            // Permadeath Screen
             var deathPanel = CreatePanel(canvasGo.transform, "DeathScreenPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 400f), new Color(0.14f, 0.04f, 0.04f, 0.95f));
             var deathSummary = CreateLabel(deathPanel, "DeathSummary", new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.6f), Vector2.zero, new Vector2(640f, 220f), font, 22, TextAnchor.MiddleCenter, Color.white);
             var respawnBtn = CreateHudButton(deathPanel, "BtnRespawn", "NOVA VIDA (PRESERVAR MUNDO)", new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(400f, 68f), new Color(0.68f, 0.22f, 0.22f, 1f), font);
@@ -470,10 +524,37 @@ namespace Afterfall.Editor
 
             var binder = canvasGo.AddComponent<MobileHudBinder>();
             binder.Configure(
-                input, tpCam, invUi, craftUi, buildUi, gfxUi, gameManager,
+                input, tpCam, invUi, craftUi, buildUi, techUi, tradeUi, gfxUi, gameManager,
                 sprintBtn, crouchBtn, jumpBtn, interactBtn, attackBtn,
-                invBtn, craftBtn, buildBtn, saveBtn, gfxBtn, camBtn,
+                invBtn, craftBtn, buildBtn, techBtn, saveBtn, gfxBtn, camBtn,
                 lowBtn, medBtn, highBtn);
+        }
+
+        private static void SpawnPowerNode(
+            Transform parent, string id, Vector3 pos, Vector3 scale, string label, PowerNodeType type,
+            float genW, float consW, float maxWh, float startFuel, int prio, bool addLight, Material mat, PowerGridManager manager)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = $"Power_{id}";
+            go.transform.SetParent(parent);
+            go.transform.position = pos;
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+
+            Light light = null;
+            if (addLight)
+            {
+                var lGo = new GameObject("WorklightLamp");
+                lGo.transform.SetParent(go.transform, false);
+                lGo.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+                light = lGo.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.range = 12f;
+                light.intensity = 2.6f;
+                light.color = new Color(1f, 0.96f, 0.85f);
+            }
+
+            go.AddComponent<PowerNode>().Configure(id, label, type, genW, consW, maxWh, startFuel, prio, light, manager);
         }
 
         private static void BuildEventSystem()
@@ -515,16 +596,12 @@ namespace Afterfall.Editor
             go.transform.SetParent(parent);
             go.transform.position = pos;
             go.transform.localScale = def.visualScale;
-
-            var mat = CreateMaterial($"Mat_Creature_{def.creatureId}", def.tintColor);
-            go.GetComponent<Renderer>().sharedMaterial = mat;
+            go.GetComponent<Renderer>().sharedMaterial = CreateMaterial($"Mat_Creature_{def.creatureId}", def.tintColor);
 
             var agent = go.AddComponent<NavMeshAgent>();
             agent.speed = def.patrolSpeed;
             agent.stoppingDistance = Mathf.Max(1.0f, def.attackRange * 0.7f);
-
-            var ai = go.AddComponent<CreatureAI>();
-            ai.Configure(def, 12f);
+            go.AddComponent<CreatureAI>().Configure(def, 12f);
         }
 
         private static RectTransform CreatePanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size, Color color)
@@ -532,34 +609,26 @@ namespace Afterfall.Editor
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = anchorMin;
-            rt.anchorMax = anchorMax;
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
+            rt.anchorMin = anchorMin; rt.anchorMax = anchorMax; rt.anchoredPosition = pos; rt.sizeDelta = size;
             go.GetComponent<Image>().color = color;
             return rt;
         }
 
         private static RectTransform CreateOverlayPanel(Transform parent, string name, string title, Font font, out Text headerText, out Transform contentRoot)
         {
-            var panel = CreatePanel(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 520f), new Color(0.08f, 0.1f, 0.13f, 0.94f));
-            headerText = CreateLabel(panel, "Header", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -32f), new Vector2(780f, 40f), font, 22, TextAnchor.MiddleCenter, Color.white);
+            var panel = CreatePanel(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860f, 520f), new Color(0.08f, 0.1f, 0.13f, 0.94f));
+            headerText = CreateLabel(panel, "Header", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -32f), new Vector2(720f, 40f), font, 21, TextAnchor.MiddleCenter, Color.white);
             headerText.text = title;
 
             var contentGo = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup));
             contentGo.transform.SetParent(panel, false);
             var rt = contentGo.GetComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(20f, 20f);
-            rt.offsetMax = new Vector2(-20f, -68f);
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(20f, 20f); rt.offsetMax = new Vector2(-20f, -68f);
 
             var vlg = contentGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 6f;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = false;
+            vlg.spacing = 6f; vlg.childControlWidth = true; vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = false;
 
             contentRoot = contentGo.transform;
             return panel;
@@ -571,11 +640,8 @@ namespace Afterfall.Editor
             var row = new GameObject($"Bar_{label}", typeof(RectTransform));
             row.transform.SetParent(parent, false);
             var rt = row.GetComponent<RectTransform>();
-            rt.anchorMin = new Vector2(0f, 1f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(0f, y);
-            rt.sizeDelta = new Vector2(-20f, 26f);
+            rt.anchorMin = new Vector2(0f, 1f); rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f); rt.anchoredPosition = new Vector2(0f, y); rt.sizeDelta = new Vector2(-20f, 26f);
 
             var lbl = CreateLabel(row.transform, "Label", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(46f, 0f), new Vector2(92f, 24f), font, 16, TextAnchor.MiddleLeft, Color.white);
             lbl.text = label;
@@ -583,10 +649,8 @@ namespace Afterfall.Editor
             var sliderGo = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
             sliderGo.transform.SetParent(row.transform, false);
             var sRt = sliderGo.GetComponent<RectTransform>();
-            sRt.anchorMin = new Vector2(0f, 0.5f);
-            sRt.anchorMax = new Vector2(1f, 0.5f);
-            sRt.offsetMin = new Vector2(96f, -10f);
-            sRt.offsetMax = new Vector2(-6f, 10f);
+            sRt.anchorMin = new Vector2(0f, 0.5f); sRt.anchorMax = new Vector2(1f, 0.5f);
+            sRt.offsetMin = new Vector2(96f, -10f); sRt.offsetMax = new Vector2(-6f, 10f);
 
             var bg = new GameObject("Background", typeof(RectTransform), typeof(Image));
             bg.transform.SetParent(sliderGo.transform, false);
@@ -606,11 +670,7 @@ namespace Afterfall.Editor
             fill.GetComponent<Image>().color = fillColor;
 
             var slider = sliderGo.GetComponent<Slider>();
-            slider.interactable = false;
-            slider.fillRect = fRt;
-            slider.minValue = 0f;
-            slider.maxValue = 1f;
-            slider.value = 1f;
+            slider.interactable = false; slider.fillRect = fRt; slider.minValue = 0f; slider.maxValue = 1f; slider.value = 1f;
             return slider;
         }
 
@@ -633,7 +693,7 @@ namespace Afterfall.Editor
             rt.anchorMin = anchor; rt.anchorMax = anchor; rt.anchoredPosition = pos; rt.sizeDelta = size;
             go.GetComponent<Image>().color = color;
 
-            var txt = CreateLabel(go.transform, "Text", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, font, 17, TextAnchor.MiddleCenter, Color.white);
+            var txt = CreateLabel(go.transform, "Text", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, font, 16, TextAnchor.MiddleCenter, Color.white);
             var txtRt = txt.GetComponent<RectTransform>();
             txtRt.offsetMin = Vector2.zero; txtRt.offsetMax = Vector2.zero;
             txt.text = caption;
@@ -643,35 +703,22 @@ namespace Afterfall.Editor
         private static void SpawnTree(Transform parent, string name, Vector3 pos, ItemDefinitionSO wood, Material matTrunk, Material matLeaves)
         {
             var tree = new GameObject(name);
-            tree.transform.SetParent(parent);
-            tree.transform.position = pos;
-
+            tree.transform.SetParent(parent); tree.transform.position = pos;
             var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            trunk.transform.SetParent(tree.transform, false);
-            trunk.transform.localPosition = new Vector3(0f, 1.8f, 0f);
-            trunk.transform.localScale = new Vector3(0.55f, 1.8f, 0.55f);
+            trunk.transform.SetParent(tree.transform, false); trunk.transform.localPosition = new Vector3(0f, 1.8f, 0f); trunk.transform.localScale = new Vector3(0.55f, 1.8f, 0.55f);
             trunk.GetComponent<Renderer>().sharedMaterial = matTrunk;
-
             var crown = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            crown.transform.SetParent(tree.transform, false);
-            crown.transform.localPosition = new Vector3(0f, 4.1f, 0f);
-            crown.transform.localScale = new Vector3(2.8f, 2.4f, 2.8f);
+            crown.transform.SetParent(tree.transform, false); crown.transform.localPosition = new Vector3(0f, 4.1f, 0f); crown.transform.localScale = new Vector3(2.8f, 2.4f, 2.8f);
             Object.DestroyImmediate(crown.GetComponent<Collider>());
             crown.GetComponent<Renderer>().sharedMaterial = matLeaves;
-
-            var col = tree.AddComponent<BoxCollider>();
-            col.center = new Vector3(0f, 1.8f, 0f);
-            col.size = new Vector3(1.2f, 3.6f, 1.2f);
+            var col = tree.AddComponent<BoxCollider>(); col.center = new Vector3(0f, 1.8f, 0f); col.size = new Vector3(1.2f, 3.6f, 1.2f);
             tree.AddComponent<ResourceNode>().Configure("Árvore (Madeira)", wood, 2, 3, 90f);
         }
 
         private static void SpawnRock(Transform parent, string name, Vector3 pos, ItemDefinitionSO stone, Material matRock)
         {
             var rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            rock.name = name;
-            rock.transform.SetParent(parent);
-            rock.transform.position = pos + new Vector3(0f, 0.6f, 0f);
-            rock.transform.localScale = new Vector3(1.7f, 1.1f, 1.5f);
+            rock.name = name; rock.transform.SetParent(parent); rock.transform.position = pos + new Vector3(0f, 0.6f, 0f); rock.transform.localScale = new Vector3(1.7f, 1.1f, 1.5f);
             rock.GetComponent<Renderer>().sharedMaterial = matRock;
             rock.AddComponent<ResourceNode>().Configure("Rocha (Pedra)", stone, 2, 3, 120f);
         }
@@ -679,10 +726,7 @@ namespace Afterfall.Editor
         private static void SpawnBush(Transform parent, string name, Vector3 pos, ItemDefinitionSO berries, Material matBerry)
         {
             var bush = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            bush.name = name;
-            bush.transform.SetParent(parent);
-            bush.transform.position = pos + new Vector3(0f, 0.5f, 0f);
-            bush.transform.localScale = new Vector3(1.3f, 0.9f, 1.3f);
+            bush.name = name; bush.transform.SetParent(parent); bush.transform.position = pos + new Vector3(0f, 0.5f, 0f); bush.transform.localScale = new Vector3(1.3f, 0.9f, 1.3f);
             bush.GetComponent<Renderer>().sharedMaterial = matBerry;
             bush.AddComponent<ResourceNode>().Configure("Arbusto de Frutas", berries, 2, 2, 75f);
         }
@@ -690,10 +734,7 @@ namespace Afterfall.Editor
         private static void SpawnCrate(Transform parent, string name, Vector3 pos, string label, ItemDefinitionSO reward, int yield, Material matCrate)
         {
             var crate = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            crate.name = name;
-            crate.transform.SetParent(parent);
-            crate.transform.position = pos;
-            crate.transform.localScale = new Vector3(1.1f, 0.9f, 1.1f);
+            crate.name = name; crate.transform.SetParent(parent); crate.transform.position = pos; crate.transform.localScale = new Vector3(1.1f, 0.9f, 1.1f);
             crate.GetComponent<Renderer>().sharedMaterial = matCrate;
             crate.AddComponent<ResourceNode>().Configure(label, reward, yield, 1, 180f);
         }
@@ -704,30 +745,21 @@ namespace Afterfall.Editor
             float radDelta = 0f, MedicalCondition cures = MedicalCondition.None)
         {
             var asset = CreateOrLoadAsset<ItemDefinitionSO>($"{ItemsPath}/Item_{id}.asset");
-            asset.itemId = id;
-            asset.displayName = displayName;
-            asset.category = category;
-            asset.maxStack = maxStack;
-            asset.weight = weight;
-            asset.isConsumable = consumable;
-            asset.healthRestore = health;
-            asset.hungerRestore = hunger;
-            asset.thirstRestore = thirst;
-            asset.radiationDelta = radDelta;
-            asset.curesCondition = cures;
+            asset.itemId = id; asset.displayName = displayName; asset.category = category;
+            asset.maxStack = maxStack; asset.weight = weight; asset.isConsumable = consumable;
+            asset.healthRestore = health; asset.hungerRestore = hunger; asset.thirstRestore = thirst;
+            asset.radiationDelta = radDelta; asset.curesCondition = cures;
             EditorUtility.SetDirty(asset);
             return asset;
         }
 
         private static CraftingRecipeSO CreateRecipe(
-            string id, string displayName, ItemDefinitionSO output, int outputQty,
+            string id, string displayName, ItemDefinitionSO output, int outputQty, int techTier,
             params (ItemDefinitionSO item, int qty)[] ingredients)
         {
             var asset = CreateOrLoadAsset<CraftingRecipeSO>($"{RecipesPath}/Recipe_{id}.asset");
-            asset.recipeId = id;
-            asset.displayName = displayName;
-            asset.outputItem = output;
-            asset.outputQuantity = outputQty;
+            asset.recipeId = id; asset.displayName = displayName; asset.outputItem = output;
+            asset.outputQuantity = outputQty; asset.techTier = techTier;
             asset.ingredients = new List<RecipeIngredientEntry>();
             foreach (var entry in ingredients)
                 asset.ingredients.Add(new RecipeIngredientEntry { item = entry.item, quantity = entry.qty });
@@ -740,16 +772,10 @@ namespace Afterfall.Editor
             float durability, Color color, params (ItemDefinitionSO item, int qty)[] costs)
         {
             var asset = CreateOrLoadAsset<BuildingPieceDefinitionSO>($"{BuildingPath}/Piece_{id}.asset");
-            asset.pieceId = id;
-            asset.displayName = displayName;
-            asset.pieceType = type;
-            asset.dimensions = dims;
-            asset.visualOffset = offset;
-            asset.maxDurability = durability;
-            asset.defaultColor = color;
+            asset.pieceId = id; asset.displayName = displayName; asset.pieceType = type;
+            asset.dimensions = dims; asset.visualOffset = offset; asset.maxDurability = durability; asset.defaultColor = color;
             asset.costs = new List<BuildingCostEntry>();
-            foreach (var c in costs)
-                asset.costs.Add(new BuildingCostEntry { item = c.item, quantity = c.qty });
+            foreach (var c in costs) asset.costs.Add(new BuildingCostEntry { item = c.item, quantity = c.qty });
             EditorUtility.SetDirty(asset);
             return asset;
         }
@@ -759,14 +785,8 @@ namespace Afterfall.Editor
             int harvestQty, int seedReturn, float duration, Color matureColor)
         {
             var asset = CreateOrLoadAsset<CropDefinitionSO>($"{FarmingPath}/Crop_{id}.asset");
-            asset.cropId = id;
-            asset.displayName = displayName;
-            asset.seedItem = seed;
-            asset.harvestItem = harvest;
-            asset.harvestQuantity = harvestQty;
-            asset.seedReturnQuantity = seedReturn;
-            asset.growthDurationSeconds = duration;
-            asset.matureColor = matureColor;
+            asset.cropId = id; asset.displayName = displayName; asset.seedItem = seed; asset.harvestItem = harvest;
+            asset.harvestQuantity = harvestQty; asset.seedReturnQuantity = seedReturn; asset.growthDurationSeconds = duration; asset.matureColor = matureColor;
             EditorUtility.SetDirty(asset);
             return asset;
         }
@@ -778,21 +798,10 @@ namespace Afterfall.Editor
             Color color, Vector3 scale, params (ItemDefinitionSO item, int min, int max, float chance)[] loot)
         {
             var asset = CreateOrLoadAsset<CreatureDefinitionSO>($"{CreaturesPath}/Creature_{id}.asset");
-            asset.creatureId = id;
-            asset.displayName = displayName;
-            asset.maxHealth = hp;
-            asset.patrolSpeed = patrolSpd;
-            asset.chaseSpeed = chaseSpd;
-            asset.detectionRadius = detectRad;
-            asset.hearingRadius = hearRad;
-            asset.attackRange = atkRange;
-            asset.attackDamage = atkDmg;
-            asset.isHostile = hostile;
-            asset.fleesOnDamage = flees;
-            asset.inflictedCondition = cond;
-            asset.conditionChance = condChance;
-            asset.tintColor = color;
-            asset.visualScale = scale;
+            asset.creatureId = id; asset.displayName = displayName; asset.maxHealth = hp;
+            asset.patrolSpeed = patrolSpd; asset.chaseSpeed = chaseSpd; asset.detectionRadius = detectRad; asset.hearingRadius = hearRad;
+            asset.attackRange = atkRange; asset.attackDamage = atkDmg; asset.isHostile = hostile; asset.fleesOnDamage = flees;
+            asset.inflictedCondition = cond; asset.conditionChance = condChance; asset.tintColor = color; asset.visualScale = scale;
             asset.lootTable = new List<CreatureLootEntry>();
             foreach (var l in loot)
                 asset.lootTable.Add(new CreatureLootEntry { item = l.item, minQuantity = l.min, maxQuantity = l.max, dropChance = l.chance });
