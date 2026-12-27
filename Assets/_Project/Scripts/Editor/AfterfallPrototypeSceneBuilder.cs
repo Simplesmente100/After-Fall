@@ -32,6 +32,7 @@ using Afterfall.Survival;
 using Afterfall.UI;
 using Afterfall.Vehicles;
 using Afterfall.Weather;
+using Afterfall.Multiplayer;
 using Afterfall.World;
 
 namespace Afterfall.Editor
@@ -184,6 +185,7 @@ namespace Afterfall.Editor
 
             var systemsGo = new GameObject("Afterfall_Systems");
             var gameManager = systemsGo.AddComponent<GameManager>();
+            var mpSession = systemsGo.AddComponent<MultiplayerSessionController>();
             var dayNight = systemsGo.AddComponent<DayNightCycle>();
             dayNight.SetSunLight(sun);
             var weather = systemsGo.AddComponent<DynamicWeatherManager>();
@@ -359,13 +361,14 @@ namespace Afterfall.Editor
 
             weather.Configure(dayNight, survival);
             worldEventManager.Configure(playerGo.transform);
+            mpSession.Configure(playerGo.transform, survival);
             gameManager.ConfigureReferences(
                 tpController, survival, inventory, buildingController,
                 powerGrid, techTree, communityManager, worldEventManager, biomeGen,
-                dayNight, weather, chunkManager, saveManager);
+                dayNight, weather, chunkManager, saveManager, mpSession);
 
             // 8. Android Landscape Mobile HUD Canvas + EventSystem
-            BuildMobileCanvas(mobileInput, tpCam, survival, inventory, crafting, buildingController, techTree, communityManager, gameManager);
+            BuildMobileCanvas(mobileInput, tpCam, survival, inventory, crafting, buildingController, techTree, communityManager, mpSession, gameManager);
             BuildEventSystem();
 
             // 9. Save Scene & Register in Build Settings
@@ -375,9 +378,9 @@ namespace Afterfall.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[Afterfall] Playable Stage 3 Prototype generated at {PrototypeScenePath}");
+            Debug.Log($"[Afterfall] Playable Stage 4 Prototype generated at {PrototypeScenePath}");
             EditorUtility.DisplayDialog(
-                "AFTERFALL — Protótipo Etapa 3 Gerado",
+                "AFTERFALL — Protótipo Etapa 4 Gerado",
                 "Cena jogável 3D completa (Etapas 1 + 2 + 3: Energia Elétrica, Árvore Tecnológica, Veículos, NPCs/Comércio, Eventos Mundiais e Biomas Procedurais) gerada com sucesso!\n\n" +
                 "• Play no Editor: WASD + Mouse Direito + E (Interagir/Dirigir/Negociar) + F (Atacar)\n" +
                 "• Build Android: execute 'Afterfall > 3. Build Android APK (Prototype)'.",
@@ -393,6 +396,7 @@ namespace Afterfall.Editor
             BuildingPlacementController building,
             TechTreeController techTree,
             CommunityManager community,
+            MultiplayerSessionController mpSession,
             GameManager gameManager)
         {
             Font font = UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -455,6 +459,7 @@ namespace Afterfall.Editor
             var craftBtn = CreateHudButton(canvasGo.transform, "BtnCraft", "CRAFT", new Vector2(1f, 1f), new Vector2(-250f, -52f), new Vector2(145f, 52f), new Color(0.2f, 0.24f, 0.3f, 0.88f), font);
             var buildBtn = CreateHudButton(canvasGo.transform, "BtnBuild", "CONSTRUIR", new Vector2(1f, 1f), new Vector2(-95f, -112f), new Vector2(145f, 52f), new Color(0.46f, 0.32f, 0.16f, 0.90f), font);
             var techBtn = CreateHudButton(canvasGo.transform, "BtnTech", "TECNOLOGIA", new Vector2(1f, 1f), new Vector2(-250f, -112f), new Vector2(145f, 52f), new Color(0.20f, 0.36f, 0.52f, 0.90f), font);
+            var multiBtn = CreateHudButton(canvasGo.transform, "BtnMulti", "MULTI", new Vector2(1f, 1f), new Vector2(-405f, -112f), new Vector2(120f, 52f), new Color(0.32f, 0.24f, 0.52f, 0.90f), font);
             var saveBtn = CreateHudButton(canvasGo.transform, "BtnSave", "SALVAR", new Vector2(1f, 1f), new Vector2(-95f, -172f), new Vector2(145f, 48f), new Color(0.2f, 0.42f, 0.32f, 0.88f), font);
             var gfxBtn = CreateHudButton(canvasGo.transform, "BtnGraphics", "GRÁFICOS", new Vector2(1f, 1f), new Vector2(-250f, -172f), new Vector2(145f, 48f), new Color(0.28f, 0.24f, 0.34f, 0.88f), font);
             var camBtn = CreateHudButton(canvasGo.transform, "BtnCam", "1ª/3ª PESSOA", new Vector2(1f, 1f), new Vector2(-172f, -228f), new Vector2(300f, 44f), new Color(0.22f, 0.22f, 0.26f, 0.85f), font);
@@ -480,6 +485,16 @@ namespace Afterfall.Editor
 
             var tradePanel = CreateOverlayPanel(canvasGo.transform, "TradePanel", "COMÉRCIO COM SOBREVIVENTES", font, out Text tradeHeader, out Transform tradeContent);
             var tradeCloseBtn = CreateHudButton(tradePanel, "BtnCloseTrade", "FECHAR", new Vector2(1f, 1f), new Vector2(-72f, -32f), new Vector2(110f, 40f), new Color(0.58f, 0.22f, 0.22f, 0.95f), font);
+            var multiPanel = CreateOverlayPanel(canvasGo.transform, "MultiplayerPanel", "MODOS DE JOGO & SERVIDORES (20 JOGADORES)", font, out Text multiStatus, out Transform multiServerList);
+            var mpSoloBtn = CreateHudButton(multiPanel.transform, "BtnModeSolo", "SOLO", new Vector2(0f, 1f), new Vector2(85f, -108f), new Vector2(130f, 40f), new Color(0.25f, 0.45f, 0.30f), font);
+            var mpCompBtn = CreateHudButton(multiPanel.transform, "BtnModeComp", "COMPETITIVO PvP", new Vector2(0f, 1f), new Vector2(245f, -108f), new Vector2(170f, 40f), new Color(0.62f, 0.24f, 0.22f), font);
+            var mpCoopBtn = CreateHudButton(multiPanel.transform, "BtnModeCoop", "COOPERATIVO PvE", new Vector2(0f, 1f), new Vector2(430f, -108f), new Vector2(175f, 40f), new Color(0.22f, 0.42f, 0.62f), font);
+            var mpRefreshBtn = CreateHudButton(multiPanel.transform, "BtnRefreshServers", "ATUALIZAR", new Vector2(1f, 1f), new Vector2(-340f, -108f), new Vector2(120f, 40f), new Color(0.30f, 0.32f, 0.36f), font);
+            var mpAllianceBtn = CreateHudButton(multiPanel.transform, "BtnAlliance", "ALIANÇA", new Vector2(1f, 1f), new Vector2(-210f, -108f), new Vector2(115f, 40f), new Color(0.55f, 0.42f, 0.18f), font);
+            var mpBackupBtn = CreateHudButton(multiPanel.transform, "BtnCloudBackup", "BACKUP NUVEM", new Vector2(1f, 1f), new Vector2(-80f, -108f), new Vector2(130f, 40f), new Color(0.22f, 0.46f, 0.46f), font);
+            var multiUi = canvasGo.AddComponent<MultiplayerUI>();
+            multiUi.Configure(multiPanel, multiStatus, multiServerList, mpSoloBtn, mpCompBtn, mpCoopBtn, mpRefreshBtn, mpAllianceBtn, mpBackupBtn, mpSession, gameManager);
+
             var tradeUi = canvasGo.AddComponent<TradeUI>();
             tradeUi.Configure(tradePanel.gameObject, tradeHeader, tradeContent, tradeCloseBtn, community, inventory, input);
             tradePanel.gameObject.SetActive(false);
@@ -524,9 +539,9 @@ namespace Afterfall.Editor
 
             var binder = canvasGo.AddComponent<MobileHudBinder>();
             binder.Configure(
-                input, tpCam, invUi, craftUi, buildUi, techUi, tradeUi, gfxUi, gameManager,
+                input, tpCam, invUi, craftUi, buildUi, techUi, tradeUi, multiUi, gfxUi, gameManager,
                 sprintBtn, crouchBtn, jumpBtn, interactBtn, attackBtn,
-                invBtn, craftBtn, buildBtn, techBtn, saveBtn, gfxBtn, camBtn,
+                invBtn, craftBtn, buildBtn, techBtn, multiBtn, saveBtn, gfxBtn, camBtn,
                 lowBtn, medBtn, highBtn);
         }
 

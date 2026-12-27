@@ -14,6 +14,7 @@ using Afterfall.Player;
 using Afterfall.Survival;
 using Afterfall.Vehicles;
 using Afterfall.Weather;
+using Afterfall.Multiplayer;
 using Afterfall.World;
 
 namespace Afterfall.Bootstrap
@@ -43,8 +44,10 @@ namespace Afterfall.Bootstrap
         [SerializeField] private DynamicWeatherManager weatherManager;
         [SerializeField] private WorldChunkManager chunkManager;
         [SerializeField] private JsonSaveManager saveManager;
+        [SerializeField] private MultiplayerSessionController multiplayerSession;
 
         private readonly List<LegacyDeathMarker> _legacyMarkers = new List<LegacyDeathMarker>();
+        private long _lastCloudBackupUtcTicks;
         private IMultiplayerService _multiplayerService;
         private int _currentLifeNumber = 1;
 
@@ -64,7 +67,8 @@ namespace Afterfall.Bootstrap
             DayNightCycle cycle,
             DynamicWeatherManager weather,
             WorldChunkManager chunks,
-            JsonSaveManager persistence)
+            JsonSaveManager persistence,
+            MultiplayerSessionController mpSession = null)
         {
             playerController = player;
             survivalController = survival;
@@ -79,6 +83,7 @@ namespace Afterfall.Bootstrap
             weatherManager = weather;
             chunkManager = chunks;
             saveManager = persistence;
+            multiplayerSession = mpSession;
         }
 
         private void Awake()
@@ -145,9 +150,12 @@ namespace Afterfall.Bootstrap
 
             var data = new SaveData
             {
-                SchemaVersion = 3,
+                SchemaVersion = 4,
                 WorldSeed = worldSeed,
-                Mode = gameMode,
+                Mode = multiplayerSession != null ? multiplayerSession.ActiveMode : gameMode,
+                LastServerId = multiplayerSession != null ? multiplayerSession.ActiveServerId : "solo_local",
+                AllianceId = multiplayerSession != null ? multiplayerSession.AllianceId : string.Empty,
+                LastCloudBackupUtcTicks = _lastCloudBackupUtcTicks,
                 CurrentLifeNumber = _currentLifeNumber,
                 DayNumber = dayNightCycle != null ? dayNightCycle.DayNumber : 1,
                 HourOfDay = dayNightCycle != null ? dayNightCycle.CurrentHour : 8f,
@@ -167,6 +175,19 @@ namespace Afterfall.Bootstrap
             };
 
             return saveManager.Save(data);
+        }
+
+        public void TriggerSoloCloudBackup()
+        {
+            if (multiplayerSession == null || saveManager == null) return;
+            SaveCurrentWorld();
+            if (saveManager.TryLoad(out var latest))
+            {
+                _lastCloudBackupUtcTicks = System.DateTime.UtcNow.Ticks;
+                latest.LastCloudBackupUtcTicks = _lastCloudBackupUtcTicks;
+                string json = JsonUtility.ToJson(latest);
+                multiplayerSession.UploadSoloBackup(worldSeed, json);
+            }
         }
 
         public void StartNewLifeAfterPermadeath()
@@ -225,6 +246,9 @@ namespace Afterfall.Bootstrap
         {
             worldSeed = data.WorldSeed;
             gameMode = data.Mode;
+            _lastCloudBackupUtcTicks = data.LastCloudBackupUtcTicks;
+            if (multiplayerSession != null && !string.IsNullOrEmpty(data.AllianceId))
+                multiplayerSession.SetAlliance(data.AllianceId, data.AllianceId);
             _currentLifeNumber = Mathf.Max(1, data.CurrentLifeNumber);
 
             _legacyMarkers.Clear();

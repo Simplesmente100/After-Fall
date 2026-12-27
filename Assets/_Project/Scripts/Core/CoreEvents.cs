@@ -291,4 +291,41 @@ namespace Afterfall.Core
             NpcName = npcName ?? string.Empty;
         }
     }
+
+    // --- Stage 4 Events ---
+
+    public readonly struct MultiplayerConnectionChangedEvent
+    {
+        public readonly ConnectionState State;
+        public readonly GameMode Mode;
+        public readonly string StatusText;
+        public MultiplayerConnectionChangedEvent(ConnectionState state, GameMode mode, string statusText)
+        {
+            State = state;
+            Mode = mode;
+            StatusText = statusText ?? string.Empty;
+        }
+    }
+
+    public readonly struct AllianceUpdatedEvent
+    {
+        public readonly string AllianceId;
+        public readonly string AllianceName;
+        public AllianceUpdatedEvent(string allianceId, string allianceName)
+        {
+            AllianceId = allianceId ?? string.Empty;
+            AllianceName = allianceName ?? string.Empty;
+        }
+    }
+
+    public readonly struct CloudBackupResultEvent
+    {
+        public readonly bool Success;
+        public readonly string Message;
+        public CloudBackupResultEvent(bool success, string message)
+        {
+            Success = success;
+            Message = message ?? string.Empty;
+        }
+    }
 }

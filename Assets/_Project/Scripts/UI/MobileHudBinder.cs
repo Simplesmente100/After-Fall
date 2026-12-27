@@ -19,6 +19,7 @@ namespace Afterfall.UI
         [SerializeField] private BuildingUI buildingUI;
         [SerializeField] private TechTreeUI techTreeUI;
         [SerializeField] private TradeUI tradeUI;
+        [SerializeField] private MultiplayerUI multiplayerUI;
         [SerializeField] private GraphicsSettingsUI graphicsSettingsUI;
         [SerializeField] private GameManager gameManager;
 
@@ -34,6 +35,7 @@ namespace Afterfall.UI
         [SerializeField] private Button craftingButton;
         [SerializeField] private Button buildButton;
         [SerializeField] private Button techButton;
+        [SerializeField] private Button multiplayerButton;
         [SerializeField] private Button saveButton;
         [SerializeField] private Button graphicsButton;
         [SerializeField] private Button cameraToggleButton;
@@ -51,6 +53,7 @@ namespace Afterfall.UI
             BuildingUI buildUi,
             TechTreeUI techUi,
             TradeUI tradeUi,
+            MultiplayerUI multiUi,
             GraphicsSettingsUI gfxUi,
             GameManager manager,
             Button sprintBtn,
@@ -62,6 +65,7 @@ namespace Afterfall.UI
             Button craftBtn,
             Button buildBtn,
             Button techBtn,
+            Button multiBtn,
             Button saveBtn,
             Button gfxBtn,
             Button camBtn,
@@ -76,6 +80,7 @@ namespace Afterfall.UI
             buildingUI = buildUi;
             techTreeUI = techUi;
             tradeUI = tradeUi;
+            multiplayerUI = multiUi;
             graphicsSettingsUI = gfxUi;
             gameManager = manager;
             sprintButton = sprintBtn;
@@ -87,6 +92,7 @@ namespace Afterfall.UI
             craftingButton = craftBtn;
             buildButton = buildBtn;
             techButton = techBtn;
+            multiplayerButton = multiBtn;
             saveButton = saveBtn;
             graphicsButton = gfxBtn;
             cameraToggleButton = camBtn;
@@ -121,6 +127,9 @@ namespace Afterfall.UI
             if (techButton != null && techTreeUI != null)
                 techButton.onClick.AddListener(() => { CloseOtherPanels(exceptTech: true); techTreeUI.TogglePanel(); SyncModalState(); });
 
+            if (multiplayerButton != null && multiplayerUI != null)
+                multiplayerButton.onClick.AddListener(() => { CloseOtherPanels(exceptMultiplayer: true); multiplayerUI.TogglePanel(); SyncModalState(); });
+
             if (saveButton != null && gameManager != null)
                 saveButton.onClick.AddListener(() => gameManager.SaveCurrentWorld());
 
@@ -140,12 +149,14 @@ namespace Afterfall.UI
             bool exceptCrafting = false,
             bool exceptBuilding = false,
             bool exceptTech = false,
+            bool exceptMultiplayer = false,
             bool exceptGraphics = false)
         {
             if (!exceptInventory && inventoryUI != null) inventoryUI.ClosePanel();
             if (!exceptCrafting && craftingUI != null) craftingUI.ClosePanel();
             if (!exceptBuilding && buildingUI != null) buildingUI.ClosePanel();
             if (!exceptTech && techTreeUI != null) techTreeUI.ClosePanel();
+            if (!exceptMultiplayer && multiplayerUI != null) multiplayerUI.ClosePanel();
             if (tradeUI != null && tradeUI.IsOpen) tradeUI.ClosePanel();
             if (!exceptGraphics && graphicsSettingsUI != null && graphicsSettingsUI.IsOpen) graphicsSettingsUI.TogglePanel();
         }
@@ -158,6 +169,7 @@ namespace Afterfall.UI
                 (craftingUI != null && craftingUI.IsOpen) ||
                 (techTreeUI != null && techTreeUI.IsOpen) ||
                 (tradeUI != null && tradeUI.IsOpen) ||
+                (multiplayerUI != null && multiplayerUI.IsOpen) ||
                 (graphicsSettingsUI != null && graphicsSettingsUI.IsOpen);
             inputState.SetModalBlocked(modalOpen);
         }

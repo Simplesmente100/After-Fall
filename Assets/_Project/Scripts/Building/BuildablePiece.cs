@@ -6,7 +6,7 @@ namespace Afterfall.Building
 {
     /// <summary>
     /// Runtime placed structure implementing IBuildable and IDamageable.
-    /// Synchronizes durability changes with BuildingModel.
+    /// Respects OfflineBaseProtectionBridge in multiplayer modes while staying fully damageable in Solo.
     /// </summary>
     public sealed class BuildablePiece : MonoBehaviour, IBuildable, IDamageable
     {
@@ -31,6 +31,8 @@ namespace Afterfall.Building
         public void ApplyDamage(float amount)
         {
             if (_model == null || _record == null || amount <= 0f) return;
+            if (OfflineBaseProtectionBridge.IsProtectedFromDamage(_record)) return;
+
             if (_model.ApplyDamage(_record.InstanceId, amount, out bool destroyed) && destroyed)
             {
                 EventBus.Publish(new StructureDestroyedEvent(_record.InstanceId, _record.PieceId));

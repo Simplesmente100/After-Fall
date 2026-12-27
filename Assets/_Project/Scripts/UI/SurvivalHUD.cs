@@ -36,6 +36,7 @@ namespace Afterfall.UI
         private string _currentBiomeName = "Floresta Morta";
         private float _bodyTemp = 36.8f;
         private string _vehicleStatusSuffix = string.Empty;
+        private string _multiplayerBadge = "Solo";
 
         public void Configure(
             Slider health, Slider hunger, Slider thirst, Slider stamina, Slider radiation,
@@ -74,6 +75,9 @@ namespace Afterfall.UI
             EventBus.Subscribe<VehicleStateChangedEvent>(OnVehicleStateChanged);
             EventBus.Subscribe<WorldEventTriggeredEvent>(OnWorldEventTriggered);
             EventBus.Subscribe<BiomeChangedEvent>(OnBiomeChanged);
+            EventBus.Subscribe<MultiplayerConnectionChangedEvent>(OnMultiplayerChanged);
+            EventBus.Subscribe<AllianceUpdatedEvent>(OnAllianceUpdated);
+            EventBus.Subscribe<CloudBackupResultEvent>(OnCloudBackupResult);
         }
 
         private void OnDisable()
@@ -95,6 +99,9 @@ namespace Afterfall.UI
             EventBus.Unsubscribe<VehicleStateChangedEvent>(OnVehicleStateChanged);
             EventBus.Unsubscribe<WorldEventTriggeredEvent>(OnWorldEventTriggered);
             EventBus.Unsubscribe<BiomeChangedEvent>(OnBiomeChanged);
+            EventBus.Unsubscribe<MultiplayerConnectionChangedEvent>(OnMultiplayerChanged);
+            EventBus.Unsubscribe<AllianceUpdatedEvent>(OnAllianceUpdated);
+            EventBus.Unsubscribe<CloudBackupResultEvent>(OnCloudBackupResult);
         }
 
         private void Start()
@@ -171,6 +178,24 @@ namespace Afterfall.UI
         private void OnFishingResult(FishingResultEvent evt) => ShowNotification(evt.Message);
         private void OnTechUnlocked(TechUnlockedEvent evt) => ShowNotification($"Tecnologia Desbloqueada: {evt.DisplayName}", 3.5f);
         private void OnWorldEventTriggered(WorldEventTriggeredEvent evt) => ShowNotification(evt.RadioMessage, 5.0f);
+
+        private void OnMultiplayerChanged(MultiplayerConnectionChangedEvent evt)
+        {
+            _multiplayerBadge = evt.StatusText;
+            RefreshHeader();
+            ShowNotification($"Modo: {evt.StatusText}", 2.8f);
+        }
+
+        private void OnAllianceUpdated(AllianceUpdatedEvent evt)
+        {
+            string msg = string.IsNullOrEmpty(evt.AllianceId) ? "Você saiu da aliança." : $"Aliança ativa: {evt.AllianceName}";
+            ShowNotification(msg, 2.8f);
+        }
+
+        private void OnCloudBackupResult(CloudBackupResultEvent evt)
+        {
+            ShowNotification(evt.Message, 3.5f);
+        }
 
         private void OnBiomeChanged(BiomeChangedEvent evt)
         {
