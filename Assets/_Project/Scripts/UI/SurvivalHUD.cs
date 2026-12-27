@@ -1,0 +1,185 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using Afterfall.Core;
+using Afterfall.Medical;
+using Afterfall.Weather;
+
+namespace Afterfall.UI
+{
+    /// <summary>
+    /// Main Landscape Android HUD displaying survival vitals, time/weather, radiation alert, and interaction prompt.
+    /// </summary>
+    public sealed class SurvivalHUD : MonoBehaviour
+    {
+        [Header("Vitals Sliders")]
+        [SerializeField] private Slider healthBar;
+        [SerializeField] private Slider hungerBar;
+        [SerializeField] private Slider thirstBar;
+        [SerializeField] private Slider staminaBar;
+        [SerializeField] private Slider radiationBar;
+
+        [Header("Status Labels")]
+        [SerializeField] private Text statusHeaderText;
+        [SerializeField] private Text conditionsText;
+        [SerializeField] private Text radiationAlertText;
+        [SerializeField] private Text notificationText;
+
+        [Header("Interaction Prompt")]
+        [SerializeField] private GameObject interactButtonRoot;
+        [SerializeField] private Text interactButtonLabel;
+
+        private float _notificationTimer;
+        private int _currentDay = 1;
+        private float _currentHour = 8f;
+        private WeatherType _currentWeather = WeatherType.Clear;
+        private float _bodyTemp = 36.8f;
+
+        public void Configure(
+            Slider health, Slider hunger, Slider thirst, Slider stamina, Slider radiation,
+            Text statusHeader, Text conditions, Text radiationAlert, Text notification,
+            GameObject interactRoot, Text interactLabel)
+        {
+            healthBar = health;
+            hungerBar = hunger;
+            thirstBar = thirst;
+            staminaBar = stamina;
+            radiationBar = radiation;
+            statusHeaderText = statusHeader;
+            conditionsText = conditions;
+            radiationAlertText = radiationAlert;
+            notificationText = notification;
+            interactButtonRoot = interactRoot;
+            interactButtonLabel = interactLabel;
+        }
+
+        private void OnEnable()
+        {
+            EventBus.Subscribe<SurvivalStatsChangedEvent>(OnSurvivalChanged);
+            EventBus.Subscribe<InteractionPromptEvent>(OnInteractionPrompt);
+            EventBus.Subscribe<RadiationZoneChangedEvent>(OnRadiationZoneChanged);
+            EventBus.Subscribe<TimeOfDayChangedEvent>(OnTimeChanged);
+            EventBus.Subscribe<WeatherChangedEvent>(OnWeatherChanged);
+            EventBus.Subscribe<ItemCollectedEvent>(OnItemCollected);
+            EventBus.Subscribe<ItemCraftedEvent>(OnItemCrafted);
+            EventBus.Subscribe<GameSavedEvent>(OnGameSaved);
+        }
+
+        private void OnDisable()
+        {
+            EventBus.Unsubscribe<SurvivalStatsChangedEvent>(OnSurvivalChanged);
+            EventBus.Unsubscribe<InteractionPromptEvent>(OnInteractionPrompt);
+            EventBus.Unsubscribe<RadiationZoneChangedEvent>(OnRadiationZoneChanged);
+            EventBus.Unsubscribe<TimeOfDayChangedEvent>(OnTimeChanged);
+            EventBus.Unsubscribe<WeatherChangedEvent>(OnWeatherChanged);
+            EventBus.Unsubscribe<ItemCollectedEvent>(OnItemCollected);
+            EventBus.Unsubscribe<ItemCraftedEvent>(OnItemCrafted);
+            EventBus.Unsubscribe<GameSavedEvent>(OnGameSaved);
+        }
+
+        private void Start()
+        {
+            if (interactButtonRoot != null) interactButtonRoot.SetActive(false);
+            if (radiationAlertText != null) radiationAlertText.gameObject.SetActive(false);
+            if (notificationText != null) notificationText.text = string.Empty;
+            RefreshHeader();
+        }
+
+        private void Update()
+        {
+            if (_notificationTimer > 0f)
+            {
+                _notificationTimer -= Time.deltaTime;
+                if (_notificationTimer <= 0f && notificationText != null)
+                {
+                    notificationText.text = string.Empty;
+                }
+            }
+        }
+
+        private void OnSurvivalChanged(SurvivalStatsChangedEvent evt)
+        {
+            var s = evt.Snapshot;
+            if (healthBar != null) healthBar.value = s.Health / 100f;
+            if (hungerBar != null) hungerBar.value = s.Hunger / 100f;
+            if (thirstBar != null) thirstBar.value = s.Thirst / 100f;
+            if (staminaBar != null) staminaBar.value = s.Stamina / 100f;
+            if (radiationBar != null) radiationBar.value = s.Radiation / 100f;
+
+            _bodyTemp = s.BodyTemperature;
+            RefreshHeader();
+
+            if (conditionsText != null)
+            {
+                List<string> conds = MedicalSystem.FormatConditionsPtBr(s.Conditions);
+                conditionsText.text = conds.Count > 0 ? "Alertas: " + string.Join(" | ", conds) : string.Empty;
+            }
+        }
+
+        private void OnInteractionPrompt(InteractionPromptEvent evt)
+        {
+            if (interactButtonRoot != null)
+            {
+                interactButtonRoot.SetActive(evt.HasTarget);
+            }
+            if (interactButtonLabel != null && evt.HasTarget)
+            {
+                interactButtonLabel.text = evt.PromptText;
+            }
+        }
+
+        private void OnRadiationZoneChanged(RadiationZoneChangedEvent evt)
+        {
+            if (radiationAlertText == null) return;
+            radiationAlertText.gameObject.SetActive(evt.InZone);
+            if (evt.InZone)
+            {
+                radiationAlertText.text = $"RADIAÇÃO: {evt.ZoneName} ({evt.IntensityPerSecond:0.0} mSv/s)";
+            }
+        }
+
+        private void OnTimeChanged(TimeOfDayChangedEvent evt)
+        {
+            _currentDay = evt.DayNumber;
+            _currentHour = evt.HourOfDay;
+            RefreshHeader();
+        }
+
+        private void OnWeatherChanged(WeatherChangedEvent evt)
+        {
+            _currentWeather = evt.Weather;
+            RefreshHeader();
+        }
+
+        private void OnItemCollected(ItemCollectedEvent evt)
+        {
+            ShowNotification($"+{evt.Quantity} {evt.DisplayName}");
+        }
+
+        private void OnItemCrafted(ItemCraftedEvent evt)
+        {
+            ShowNotification($"Fabricado: {evt.OutputItemId} (x{evt.OutputQuantity})");
+        }
+
+        private void OnGameSaved(GameSavedEvent evt)
+        {
+            ShowNotification(evt.Success ? "Mundo salvo localmente." : "Erro ao salvar.");
+        }
+
+        public void ShowNotification(string message, float duration = 2.6f)
+        {
+            if (notificationText == null) return;
+            notificationText.text = message;
+            _notificationTimer = duration;
+        }
+
+        private void RefreshHeader()
+        {
+            if (statusHeaderText == null) return;
+            int hh = Mathf.FloorToInt(_currentHour);
+            int mm = Mathf.FloorToInt((_currentHour - hh) * 60f);
+            string weatherLabel = DynamicWeatherManager.FormatWeatherPtBr(_currentWeather);
+            statusHeaderText.text = $"Dia {_currentDay}  {hh:00}:{mm:00}  |  {weatherLabel}  |  Corpo: {_bodyTemp:0.0}°C";
+        }
+    }
+}

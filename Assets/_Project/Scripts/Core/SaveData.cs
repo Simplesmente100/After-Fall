@@ -1,0 +1,50 @@
+using System;
+using System.Collections.Generic;
+
+namespace Afterfall.Core
+{
+    [Serializable]
+    public struct Vector3Dto
+    {
+        public float X;
+        public float Y;
+        public float Z;
+
+        public Vector3Dto(float x, float y, float z)
+        {
+            X = x;
+            Y = y;
+            Z = z;
+        }
+    }
+
+    /// <summary>
+    /// Preserved world remnant from a deceased survivor (permadeath world persistence).
+    /// </summary>
+    [Serializable]
+    public sealed class LegacyDeathMarker
+    {
+        public int LifeNumber;
+        public Vector3Dto Position;
+        public string CauseOfDeath;
+        public float SurvivedSeconds;
+    }
+
+    [Serializable]
+    public sealed class SaveData
+    {
+        public int SchemaVersion = 1;
+        public int WorldSeed = 20260401;
+        public GameMode Mode = GameMode.SoloLastSurvivor;
+        public int CurrentLifeNumber = 1;
+        public int DayNumber = 1;
+        public float HourOfDay = 8.0f;
+        public WeatherType CurrentWeather = WeatherType.Clear;
+        public Vector3Dto PlayerPosition = new Vector3Dto(0f, 1.2f, 0f);
+        public float PlayerYaw;
+        public SurvivalSnapshot Survival;
+        public List<InventorySlot> Inventory = new List<InventorySlot>();
+        public List<LegacyDeathMarker> LegacyMarkers = new List<LegacyDeathMarker>();
+        public string SavedAtUtc;
+    }
+}

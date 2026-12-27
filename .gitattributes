@@ -1,0 +1,26 @@
+* text=auto eol=lf
+
+# Unity YAML files
+*.unity text
+*.prefab text
+*.mat text
+*.asset text
+*.controller text
+*.anim text
+*.meta text
+*.cs text
+*.asmdef text
+*.json text
+*.md text
+
+# Binary files (enable Git LFS when adding large 3D/audio assets in Stage 2+)
+*.fbx binary
+*.obj binary
+*.blend binary
+*.png binary
+*.jpg binary
+*.tga binary
+*.psd binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
