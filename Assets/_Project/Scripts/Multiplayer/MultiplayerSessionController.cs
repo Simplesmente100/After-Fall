@@ -21,6 +21,7 @@ namespace Afterfall.Multiplayer
         private readonly Dictionary<string, RemotePlayerAvatar> _remoteAvatars = new Dictionary<string, RemotePlayerAvatar>();
         private Material _remoteAvatarMat;
         private float _syncTimer;
+        private float _appliedSelfDamage;
         private ConnectionState _lastPublishedState = ConnectionState.OfflineSolo;
 
         public string BackendUrl => defaultBackendUrl;
@@ -62,7 +63,17 @@ namespace Afterfall.Multiplayer
             string targetUrl = string.IsNullOrWhiteSpace(serverUrl) ? defaultBackendUrl : serverUrl;
             defaultBackendUrl = targetUrl;
 
+            bool wasOnline = ActiveMode != GameMode.SoloLastSurvivor;
+            bool hasManager = ServiceLocator.TryGet<Afterfall.Bootstrap.GameManager>(out var manager);
+            if (hasManager && !wasOnline && mode != GameMode.SoloLastSurvivor)
+            {
+                // Keep the solo world untouched while playing online.
+                manager.SaveCurrentWorld();
+                manager.LockSoloSave();
+            }
+
             CleanupServiceAndAvatars();
+            _appliedSelfDamage = 0f;
 
             if (mode == GameMode.SoloLastSurvivor)
             {
@@ -78,6 +89,11 @@ namespace Afterfall.Multiplayer
             ServiceLocator.Register<IMultiplayerService>(_activeService);
             _lastPublishedState = _activeService.State;
             EventBus.Publish(new MultiplayerConnectionChangedEvent(_activeService.State, mode, FormatModeStatus(mode, _activeService.State)));
+
+            if (hasManager && wasOnline && mode == GameMode.SoloLastSurvivor)
+            {
+                manager.ReloadSoloWorld();
+            }
         }
 
         public void SetAlliance(string allianceId, string allianceName)
@@ -126,6 +142,7 @@ namespace Afterfall.Multiplayer
                 UploadedAtUtcTicks = DateTime.UtcNow.Ticks
             };
 
+            // The server requires an account and the game has no login screen yet.
             var temp = new AuthoritativeMultiplayerService();
             temp.UploadSoloCloudBackup(defaultBackendUrl, backup, (ok, msg) =>
             {
@@ -180,6 +197,15 @@ namespace Afterfall.Multiplayer
         private void ApplyWorldSnapshot(WorldStateSnapshotDto worldSnap)
         {
             if (worldSnap == null || worldSnap.Players == null) return;
+
+            // The server total restarts from zero after a reconnect.
+            if (worldSnap.SelfDamageTotal < _appliedSelfDamage) _appliedSelfDamage = 0f;
+            float newDamage = worldSnap.SelfDamageTotal - _appliedSelfDamage;
+            if (newDamage > 0f && localSurvival != null)
+            {
+                _appliedSelfDamage = worldSnap.SelfDamageTotal;
+                localSurvival.ApplyDamage(newDamage, "Ataque de outro sobrevivente");
+            }
 
             var seenIds = new HashSet<string>();
             for (int i = 0; i < worldSnap.Players.Count; i++)

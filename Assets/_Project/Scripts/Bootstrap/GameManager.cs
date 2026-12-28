@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Afterfall.AI;
 using Afterfall.Building;
 using Afterfall.Core;
@@ -15,7 +17,6 @@ using Afterfall.Player;
 using Afterfall.Survival;
 using Afterfall.Vehicles;
 using Afterfall.Weather;
-using Afterfall.Multiplayer;
 using Afterfall.World;
 
 namespace Afterfall.Bootstrap
@@ -52,6 +53,14 @@ namespace Afterfall.Bootstrap
         private long _lastCloudBackupUtcTicks;
         private IMultiplayerService _multiplayerService;
         private int _currentLifeNumber = 1;
+        private bool _soloSaveLocked;
+        private bool _replayingDeath;
+        private float _autosaveTimer;
+        private const float AutosaveIntervalSeconds = 60f;
+
+        // Survive a scene reload (new game / return from online).
+        private static bool _skipMainMenuOnce;
+        private static SaveData _carriedCosmetics;
 
         public int CurrentLifeNumber => _currentLifeNumber;
         public IReadOnlyList<LegacyDeathMarker> LegacyMarkers => _legacyMarkers;
@@ -93,7 +102,6 @@ namespace Afterfall.Bootstrap
         private void Awake()
         {
             Application.targetFrameRate = 30;
-            Screen.orientation = ScreenOrientation.LandscapeLeft;
 
             _multiplayerService = new OfflineMultiplayerService();
             _multiplayerService.Connect(gameMode);
@@ -124,10 +132,87 @@ namespace Afterfall.Bootstrap
                 survivalController.BroadcastSnapshot();
             }
 
+            if (_carriedCosmetics != null && cosmeticCatalog != null)
+            {
+                cosmeticCatalog.RestoreFromSave(_carriedCosmetics.OwnedCosmeticIds, _carriedCosmetics.EquippedOutfitId,
+                    _carriedCosmetics.EquippedAccentId, _carriedCosmetics.CosmeticTokens);
+                _carriedCosmetics = null;
+                SaveCurrentWorld();
+            }
+
+            if (survivalController != null && survivalController.Model.IsDead)
+            {
+                StartCoroutine(ShowLoadedDeath());
+            }
+
             if (buildingController != null)
             {
                 buildingController.SetCurrentLifeNumber(_currentLifeNumber);
             }
+        }
+
+        // A save made while dead must still show the death screen, or the player would be stuck.
+        private IEnumerator ShowLoadedDeath()
+        {
+            yield return null;
+            var model = survivalController.Model;
+            if (!model.IsDead) yield break;
+
+            _replayingDeath = true;
+            EventBus.Publish(new PlayerDiedEvent(model.LastCauseOfDeath, model.SurvivalSeconds, true));
+            _replayingDeath = false;
+        }
+
+        private void Update()
+        {
+            _autosaveTimer += Time.deltaTime;
+            if (_autosaveTimer >= AutosaveIntervalSeconds)
+            {
+                _autosaveTimer = 0f;
+                SaveCurrentWorld();
+            }
+        }
+
+        public static bool ConsumeSkipMainMenu()
+        {
+            bool skip = _skipMainMenuOnce;
+            _skipMainMenuOnce = false;
+            return skip;
+        }
+
+        /// <summary>Stops this scene from writing the solo save (used while online).</summary>
+        public void LockSoloSave() => _soloSaveLocked = true;
+
+        public void StartNewGame()
+        {
+            if (saveManager == null) return;
+
+            var carried = new SaveData();
+            if (cosmeticCatalog != null)
+            {
+                carried.OwnedCosmeticIds = cosmeticCatalog.Model.CaptureOwnedIds();
+                carried.EquippedOutfitId = cosmeticCatalog.Model.EquippedOutfitId;
+                carried.EquippedAccentId = cosmeticCatalog.Model.EquippedAccentId;
+                carried.CosmeticTokens = cosmeticCatalog.Model.CosmeticTokens;
+            }
+
+            if (!saveManager.ArchiveSave()) return;
+            _carriedCosmetics = carried;
+            ReloadSoloWorld();
+        }
+
+        public void ReloadSoloWorld()
+        {
+            _soloSaveLocked = true;
+            if (DrivableVehicle.ActiveDrivenVehicle != null)
+            {
+                DrivableVehicle.ActiveDrivenVehicle.ExitVehicle();
+            }
+
+            _skipMainMenuOnce = true;
+            Time.timeScale = 1f;
+            ServiceLocator.Clear();
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
 
         private void OnApplicationPause(bool pauseStatus) { if (pauseStatus) SaveCurrentWorld(); }
@@ -135,7 +220,7 @@ namespace Afterfall.Bootstrap
 
         public bool SaveCurrentWorld()
         {
-            if (saveManager == null || playerController == null || survivalController == null || inventoryController == null)
+            if (_soloSaveLocked || saveManager == null || playerController == null || survivalController == null || inventoryController == null)
             {
                 return false;
             }
@@ -226,7 +311,7 @@ namespace Afterfall.Bootstrap
 
         private void HandlePlayerDied(PlayerDiedEvent evt)
         {
-            if (playerController == null) return;
+            if (playerController == null || _replayingDeath) return;
 
             if (DrivableVehicle.ActiveDrivenVehicle != null)
             {

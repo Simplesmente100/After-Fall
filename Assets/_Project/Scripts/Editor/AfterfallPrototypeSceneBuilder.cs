@@ -212,7 +212,6 @@ namespace Afterfall.Editor
             ground.GetComponent<Renderer>().sharedMaterial = matGround;
 #if AFTERFALL_AI_NAV
             var navSurface = ground.AddComponent<NavMeshSurface>();
-            navSurface.BuildNavMesh();
 #endif
 
             // Trees, Rocks, Berry Bushes, Supply Crates
@@ -277,6 +276,16 @@ namespace Afterfall.Editor
             SpawnPowerNode(worldRoot.transform, "Generator_1", new Vector3(-8f, 0.6f, 4f), new Vector3(1.2f, 1.0f, 1.0f), "Gerador a Combustível", PowerNodeType.FuelGenerator, 150f, 0f, 0f, 35f, 1, false, matCrate, powerGrid);
             SpawnPowerNode(worldRoot.transform, "BatteryBank_1", new Vector3(-7f, 0.5f, 6f), new Vector3(1.0f, 0.9f, 0.8f), "Banco de Baterias", PowerNodeType.BatteryBank, 0f, 0f, 200f, 0f, 1, false, matPower, powerGrid);
             SpawnPowerNode(worldRoot.transform, "Worklight_1", new Vector3(-5f, 1.4f, 6f), new Vector3(0.35f, 2.6f, 0.35f), "Holofote da Base", PowerNodeType.Worklight, 0f, 40f, 0f, 0f, 3, true, matRock, powerGrid);
+
+#if AFTERFALL_AI_NAV
+            // Bake after the static scenery exists (and before things that move), then keep the data as an asset.
+            navSurface.BuildNavMesh();
+            if (navSurface.navMeshData != null)
+            {
+                AssetDatabase.CreateAsset(navSurface.navMeshData, "Assets/_Project/Scenes/Prototype_NavMesh.asset");
+                EditorUtility.SetDirty(navSurface);
+            }
+#endif
 
             // Stage 3 Broken Pickup Truck (Repairable & Drivable)
             var truckGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -468,7 +477,7 @@ namespace Afterfall.Editor
             var buildBtn = CreateHudButton(canvasGo.transform, "BtnBuild", "CONSTRUIR", new Vector2(1f, 1f), new Vector2(-95f, -112f), new Vector2(145f, 52f), new Color(0.46f, 0.32f, 0.16f, 0.90f), font);
             var techBtn = CreateHudButton(canvasGo.transform, "BtnTech", "TECNOLOGIA", new Vector2(1f, 1f), new Vector2(-250f, -112f), new Vector2(145f, 52f), new Color(0.20f, 0.36f, 0.52f, 0.90f), font);
             var multiBtn = CreateHudButton(canvasGo.transform, "BtnMulti", "MULTI", new Vector2(1f, 1f), new Vector2(-405f, -112f), new Vector2(120f, 52f), new Color(0.32f, 0.24f, 0.52f, 0.90f), font);
-            var menuBtn = CreateHudButton(canvasGo.transform, "BtnMenu", "MENU", new Vector2(1f, 1f), new Vector2(-250f, -172f), new Vector2(120f, 48f), new Color(0.24f, 0.26f, 0.30f, 0.90f), font);
+            var menuBtn = CreateHudButton(canvasGo.transform, "BtnMenu", "MENU", new Vector2(1f, 1f), new Vector2(-405f, -52f), new Vector2(120f, 48f), new Color(0.24f, 0.26f, 0.30f, 0.90f), font);
             var fpsBadge = CreateLabel(canvasGo.transform, "FpsBadge", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -216f), new Vector2(300f, 26f), font, 14, TextAnchor.MiddleLeft, new Color(0.75f, 1f, 0.75f));
             perfManager.Configure(fpsBadge);
             var saveBtn = CreateHudButton(canvasGo.transform, "BtnSave", "SALVAR", new Vector2(1f, 1f), new Vector2(-95f, -172f), new Vector2(145f, 48f), new Color(0.2f, 0.42f, 0.32f, 0.88f), font);
@@ -482,16 +491,19 @@ namespace Afterfall.Editor
             var invPanel = CreateOverlayPanel(canvasGo.transform, "InventoryPanel", "INVENTÁRIO", font, out Text invHeader, out Transform invContent);
             var invUi = canvasGo.AddComponent<InventoryUI>();
             invUi.Configure(invPanel.gameObject, invHeader, invContent, inventory, survival);
+            AddCloseButton(invPanel, font);
             invPanel.gameObject.SetActive(false);
 
             var craftPanel = CreateOverlayPanel(canvasGo.transform, "CraftingPanel", "FABRICAÇÃO (CRAFTING)", font, out _, out Transform craftContent);
             var craftUi = canvasGo.AddComponent<CraftingUI>();
             craftUi.Configure(craftPanel.gameObject, craftContent, crafting, inventory);
+            AddCloseButton(craftPanel, font);
             craftPanel.gameObject.SetActive(false);
 
             var techPanel = CreateOverlayPanel(canvasGo.transform, "TechTreePanel", "ÁRVORE TECNOLÓGICA", font, out _, out Transform techContent);
             var techUi = canvasGo.AddComponent<TechTreeUI>();
             techUi.Configure(techPanel.gameObject, techContent, techTree, inventory);
+            AddCloseButton(techPanel, font);
             techPanel.gameObject.SetActive(false);
 
             var tradePanel = CreateOverlayPanel(canvasGo.transform, "TradePanel", "COMÉRCIO COM SOBREVIVENTES", font, out Text tradeHeader, out Transform tradeContent);
@@ -504,7 +516,9 @@ namespace Afterfall.Editor
             var mpAllianceBtn = CreateHudButton(multiPanel.transform, "BtnAlliance", "ALIANÇA", new Vector2(1f, 1f), new Vector2(-210f, -108f), new Vector2(115f, 40f), new Color(0.55f, 0.42f, 0.18f), font);
             var mpBackupBtn = CreateHudButton(multiPanel.transform, "BtnCloudBackup", "BACKUP NUVEM", new Vector2(1f, 1f), new Vector2(-80f, -108f), new Vector2(130f, 40f), new Color(0.22f, 0.46f, 0.46f), font);
             var multiUi = canvasGo.AddComponent<MultiplayerUI>();
-            multiUi.Configure(multiPanel, multiStatus, multiServerList, mpSoloBtn, mpCompBtn, mpCoopBtn, mpRefreshBtn, mpAllianceBtn, mpBackupBtn, mpSession, gameManager);
+            multiUi.Configure(multiPanel.gameObject, multiStatus, multiServerList, mpSoloBtn, mpCompBtn, mpCoopBtn, mpRefreshBtn, mpAllianceBtn, mpBackupBtn, mpSession, gameManager);
+            AddCloseButton(multiPanel, font);
+            multiPanel.gameObject.SetActive(false);
 
             var tradeUi = canvasGo.AddComponent<TradeUI>();
             tradeUi.Configure(tradePanel.gameObject, tradeHeader, tradeContent, tradeCloseBtn, community, inventory, input);
@@ -532,7 +546,9 @@ namespace Afterfall.Editor
 
             var cosmPanel = CreateOverlayPanel(canvasGo.transform, "CosmeticStorePanel", "ARMÁRIO COSMÉTICO (ZERO PAY-TO-WIN)", font, out Text cosmHeader, out Transform cosmList);
             var cosmUi = canvasGo.AddComponent<CosmeticStoreUI>();
-            cosmUi.Configure(cosmPanel, cosmHeader, cosmList, cosmeticCatalog);
+            cosmUi.Configure(cosmPanel.gameObject, cosmHeader, cosmList, cosmeticCatalog);
+            AddCloseButton(cosmPanel, font);
+            cosmPanel.gameObject.SetActive(false);
 
             var gfxPanel = CreatePanel(canvasGo.transform, "GraphicsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620f, 380f), new Color(0.08f, 0.1f, 0.13f, 0.94f));
             var gfxTitle = CreateLabel(gfxPanel, "Title", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(520f, 40f), font, 22, TextAnchor.MiddleCenter, Color.white);
@@ -549,6 +565,7 @@ namespace Afterfall.Editor
             var fpsToggleBtn = CreateHudButton(gfxPanel, "BtnFpsHud", "FPS HUD: OFF", new Vector2(0.5f, 0f), new Vector2(190f, 140f), new Vector2(175f, 44f), new Color(0.34f, 0.34f, 0.42f, 0.95f), font);
             gfxUi.Configure(gfxPanel.gameObject, gfxActiveLbl);
             gfxUi.ConfigureStage5Controls(masterVolSlider, muteBtn, adaptiveBtn, fpsToggleBtn);
+            AddCloseButton(gfxPanel, font);
             gfxPanel.gameObject.SetActive(false);
 
             var deathPanel = CreatePanel(canvasGo.transform, "DeathScreenPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(720f, 400f), new Color(0.14f, 0.04f, 0.04f, 0.95f));
@@ -663,6 +680,7 @@ namespace Afterfall.Editor
 
             var agent = go.AddComponent<NavMeshAgent>();
             agent.speed = def.patrolSpeed;
+            agent.baseOffset = 1f; // capsule pivot is at its centre
             agent.stoppingDistance = Mathf.Max(1.0f, def.attackRange * 0.7f);
             go.AddComponent<CreatureAI>().Configure(def, 12f);
         }
@@ -695,6 +713,12 @@ namespace Afterfall.Editor
 
             contentRoot = contentGo.transform;
             return panel;
+        }
+
+        private static void AddCloseButton(RectTransform panel, Font font)
+        {
+            var btn = CreateHudButton(panel, "BtnClose", "FECHAR", new Vector2(1f, 1f), new Vector2(-60f, -32f), new Vector2(100f, 40f), new Color(0.58f, 0.22f, 0.22f, 0.95f), font);
+            btn.gameObject.AddComponent<PanelCloseButton>();
         }
 
         private static Slider CreateVitalBar(Transform parent, string label, int index, Color fillColor, Font font)

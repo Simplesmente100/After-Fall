@@ -78,6 +78,8 @@ namespace Afterfall.AI
 
         private void Update()
         {
+            if (Time.deltaTime <= 0f) return;
+
             if (CurrentState == CreatureState.Dead)
             {
                 _respawnTimer -= Time.deltaTime;
@@ -119,7 +121,7 @@ namespace Afterfall.AI
 
                 case CreatureState.Patrol:
                     MoveToward(_waypoint, _stats.PatrolSpeed);
-                    if (Vector3.Distance(transform.position, _waypoint) <= 1.2f)
+                    if (FlatDistance(transform.position, _waypoint) <= 1.2f)
                     {
                         CurrentState = CreatureState.Idle;
                         _stateTimer = Random.Range(1.5f, idleDuration);
@@ -129,7 +131,7 @@ namespace Afterfall.AI
                 case CreatureState.Investigate:
                     MoveToward(_waypoint, _stats.PatrolSpeed * 1.15f);
                     _stateTimer -= Time.deltaTime;
-                    if (Vector3.Distance(transform.position, _waypoint) <= 1.5f || _stateTimer <= 0f)
+                    if (FlatDistance(transform.position, _waypoint) <= 1.5f || _stateTimer <= 0f)
                     {
                         CurrentState = CreatureState.Idle;
                         _stateTimer = idleDuration;
@@ -168,7 +170,7 @@ namespace Afterfall.AI
                 case CreatureState.Flee:
                     MoveToward(_waypoint, _stats.ChaseSpeed);
                     _stateTimer -= Time.deltaTime;
-                    if (Vector3.Distance(transform.position, _waypoint) <= 1.8f || _stateTimer <= 0f)
+                    if (FlatDistance(transform.position, _waypoint) <= 1.8f || _stateTimer <= 0f)
                     {
                         CurrentState = CreatureState.Idle;
                         _stateTimer = idleDuration;
@@ -248,7 +250,8 @@ namespace Afterfall.AI
 
         private void Respawn()
         {
-            transform.position = _homePosition;
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh) _agent.Warp(_homePosition);
+            else transform.position = _homePosition;
             _currentHealth = _stats.MaxHealth;
             CurrentState = CreatureState.Idle;
             _stateTimer = idleDuration;
@@ -304,6 +307,13 @@ namespace Afterfall.AI
         {
             Vector2 rnd = Random.insideUnitCircle * patrolRadius;
             _waypoint = new Vector3(_homePosition.x + rnd.x, _homePosition.y, _homePosition.z + rnd.y);
+        }
+
+        private static float FlatDistance(Vector3 a, Vector3 b)
+        {
+            a.y = 0f;
+            b.y = 0f;
+            return Vector3.Distance(a, b);
         }
 
         private void MoveToward(Vector3 destination, float speed)

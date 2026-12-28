@@ -70,6 +70,7 @@ namespace Afterfall.Core
         public long ServerTick;
         public GameMode Mode;
         public List<PlayerSnapshotDto> Players = new List<PlayerSnapshotDto>();
+        public float SelfDamageTotal; // PvP damage taken by the local player on this connection
     }
 
     [Serializable]
@@ -187,6 +188,23 @@ namespace Afterfall.Core
             float distSq = dx * dx + dy * dy + dz * dz;
             float maxDist = maxSpeedMps * deltaSeconds + 1.5f; // latency tolerance margin
             return distSq <= maxDist * maxDist;
+        }
+
+        /// <summary>
+        /// Same check, also returning the position clamped to the maximum distance allowed.
+        /// </summary>
+        public static bool ValidateMovementDelta(Vector3Dto previousPos, Vector3Dto nextPos, float deltaSeconds, out Vector3Dto correctedPos, float maxSpeedMps = MaxAllowedSpeedMetersPerSec)
+        {
+            correctedPos = nextPos;
+            if (ValidateMovementDelta(previousPos, nextPos, deltaSeconds, maxSpeedMps)) return true;
+
+            float dx = nextPos.X - previousPos.X;
+            float dy = nextPos.Y - previousPos.Y;
+            float dz = nextPos.Z - previousPos.Z;
+            float dist = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            float scale = (maxSpeedMps * deltaSeconds + 1.5f) / dist;
+            correctedPos = new Vector3Dto(previousPos.X + dx * scale, previousPos.Y + dy * scale, previousPos.Z + dz * scale);
+            return false;
         }
     }
 

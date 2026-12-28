@@ -109,9 +109,17 @@ namespace Afterfall.UI
             if (panelRoot.activeSelf) RefreshAudioPerfLabels();
         }
 
-        public void SetLow() => ApplyPreset(GraphicsPreset.Low);
-        public void SetMedium() => ApplyPreset(GraphicsPreset.Medium);
-        public void SetHigh() => ApplyPreset(GraphicsPreset.High);
+        public void SetLow() => SelectManualPreset(GraphicsPreset.Low);
+        public void SetMedium() => SelectManualPreset(GraphicsPreset.Medium);
+        public void SetHigh() => SelectManualPreset(GraphicsPreset.High);
+
+        // A preset chosen by the player must not be overridden by adaptive mode.
+        private void SelectManualPreset(GraphicsPreset preset)
+        {
+            if (ServiceLocator.TryGet<MobilePerformanceManager>(out var perf)) perf.SetAdaptiveEnabled(false);
+            ApplyPreset(preset);
+            RefreshAudioPerfLabels();
+        }
 
         public void ApplyPreset(GraphicsPreset preset)
         {
@@ -125,18 +133,21 @@ namespace Afterfall.UI
                     Application.targetFrameRate = 30;
                     QualitySettings.lodBias = 0.7f;
                     QualitySettings.shadowDistance = 20f;
+                    SetUrpShadowDistance(20f);
                     SetUrpRenderScale(0.75f);
                     break;
                 case GraphicsPreset.Medium:
                     Application.targetFrameRate = 30;
                     QualitySettings.lodBias = 1.0f;
                     QualitySettings.shadowDistance = 40f;
+                    SetUrpShadowDistance(40f);
                     SetUrpRenderScale(0.90f);
                     break;
                 case GraphicsPreset.High:
                     Application.targetFrameRate = 60;
                     QualitySettings.lodBias = 1.4f;
                     QualitySettings.shadowDistance = 70f;
+                    SetUrpShadowDistance(70f);
                     SetUrpRenderScale(1.0f);
                     break;
             }
@@ -171,6 +182,16 @@ namespace Afterfall.UI
                 var txt = fpsBadgeButton.GetComponentInChildren<Text>();
                 if (txt != null) txt.text = perf2.ShowFpsBadge ? "FPS HUD: ON" : "FPS HUD: OFF";
             }
+        }
+
+        private static void SetUrpShadowDistance(float distance)
+        {
+#if AFTERFALL_URP
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+            {
+                urp.shadowDistance = distance;
+            }
+#endif
         }
 
         private static void SetUrpRenderScale(float scale)

@@ -51,7 +51,7 @@ namespace Afterfall.AI
 
         private void Update()
         {
-            if (!IsAlive) return;
+            if (!IsAlive || Time.deltaTime <= 0f) return;
             if (_attackCooldown > 0f) _attackCooldown -= Time.deltaTime;
 
             if (GetStance() != FactionStance.Hostile) return;

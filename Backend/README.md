@@ -15,6 +15,7 @@ Backend independente em **ASP.NET Core (.NET 8 LTS)** + **PostgreSQL 16** + **Re
 ## Como Rodar Localmente (Docker)
 ```bash
 cd Backend
+cp .env.example .env   # edite os valores antes de subir
 docker compose up --build
 ```
 Verifique a saúde do servidor:

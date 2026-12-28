@@ -47,7 +47,16 @@ namespace Afterfall.Editor
             }
 
             PlayerSettings.bundleVersion = "1.0.0";
-            PlayerSettings.Android.bundleVersionCode = 1;
+            // bundleVersionCode is left as set in Player Settings: Google Play needs it to grow on every upload.
+            if (isAppBundle && !PlayerSettings.Android.useCustomKeystore &&
+                !EditorUtility.DisplayDialog(
+                    "Sem keystore de publicação",
+                    "Este AAB será assinado com a chave de debug e a Google Play vai recusá-lo. Configure um keystore em Player Settings > Publishing Settings.",
+                    "Gerar mesmo assim", "Cancelar"))
+            {
+                return;
+            }
+
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.stripEngineCode = true;
@@ -71,9 +80,7 @@ namespace Afterfall.Editor
                 Debug.Log($"[Afterfall] Android {kind} built successfully: {fullPath} ({report.summary.totalSize / (1024f * 1024f):0.0} MB)");
                 EditorUtility.DisplayDialog(
                     $"{kind} Gerado com Sucesso",
-                    $"Arquivo v1.0 gerado em:
-{fullPath}
-Tamanho: {report.summary.totalSize / (1024f * 1024f):0.0} MB",
+                    $"Arquivo v1.0 gerado em:\n{fullPath}\nTamanho: {report.summary.totalSize / (1024f * 1024f):0.0} MB",
                     "OK");
             }
             else
@@ -81,8 +88,7 @@ Tamanho: {report.summary.totalSize / (1024f * 1024f):0.0} MB",
                 Debug.LogError($"[Afterfall] Android {kind} build failed: {report.summary.result}");
                 EditorUtility.DisplayDialog(
                     $"Falha ao Gerar {kind}",
-                    $"Resultado: {report.summary.result}
-Verifique o Console do Unity para detalhes.",
+                    $"Resultado: {report.summary.result}\nVerifique o Console do Unity para detalhes.",
                     "OK");
             }
         }

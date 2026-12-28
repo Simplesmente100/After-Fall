@@ -16,6 +16,7 @@ namespace Afterfall.UI
         [SerializeField] private MobileInputState inputState;
 
         private Vector2 _currentValue;
+        private int? _activePointerId; // only the finger that started the drag controls the stick
 
         public Vector2 Value => _currentValue;
 
@@ -36,12 +37,14 @@ namespace Afterfall.UI
 
         public void OnPointerDown(PointerEventData eventData)
         {
+            if (_activePointerId.HasValue) return;
+            _activePointerId = eventData.pointerId;
             OnDrag(eventData);
         }
 
         public void OnDrag(PointerEventData eventData)
         {
-            if (background == null) return;
+            if (background == null || _activePointerId != eventData.pointerId) return;
 
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
                 background, eventData.position, eventData.pressEventCamera, out Vector2 localPoint))
@@ -63,6 +66,8 @@ namespace Afterfall.UI
 
         public void OnPointerUp(PointerEventData eventData)
         {
+            if (_activePointerId != eventData.pointerId) return;
+            _activePointerId = null;
             _currentValue = Vector2.zero;
             if (handle != null)
             {

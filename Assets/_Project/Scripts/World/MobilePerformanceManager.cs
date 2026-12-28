@@ -43,6 +43,7 @@ namespace Afterfall.World
         public void SetAdaptiveEnabled(bool enabled)
         {
             AdaptiveEnabled = enabled;
+            if (enabled) ApplyTier(_model.CurrentTier);
             PlayerPrefs.SetInt(PrefAdaptive, enabled ? 1 : 0);
             PlayerPrefs.Save();
         }
@@ -89,27 +90,41 @@ namespace Afterfall.World
                     Application.targetFrameRate = 30;
                     QualitySettings.lodBias = 0.6f;
                     QualitySettings.shadowDistance = 15f;
+                    SetShadowDistance(15f);
                     SetRenderScale(0.68f);
                     break;
                 case AdaptiveThermalTier.Low:
                     Application.targetFrameRate = 30;
                     QualitySettings.lodBias = 0.75f;
                     QualitySettings.shadowDistance = 22f;
+                    SetShadowDistance(22f);
                     SetRenderScale(0.78f);
                     break;
                 case AdaptiveThermalTier.Medium:
                     Application.targetFrameRate = 30;
                     QualitySettings.lodBias = 1.0f;
                     QualitySettings.shadowDistance = 40f;
+                    SetShadowDistance(40f);
                     SetRenderScale(0.90f);
                     break;
                 case AdaptiveThermalTier.High:
                     Application.targetFrameRate = 60;
                     QualitySettings.lodBias = 1.35f;
                     QualitySettings.shadowDistance = 65f;
+                    SetShadowDistance(65f);
                     SetRenderScale(1.0f);
                     break;
             }
+        }
+
+        private static void SetShadowDistance(float distance)
+        {
+#if AFTERFALL_URP
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+            {
+                urp.shadowDistance = distance;
+            }
+#endif
         }
 
         private static void SetRenderScale(float scale)

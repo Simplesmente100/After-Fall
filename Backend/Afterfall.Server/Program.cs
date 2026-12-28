@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -91,11 +92,16 @@ app.MapPost("/api/matchmaking/join", (GameMode mode, HttpContext ctx, ServerRegi
 app.MapGet("/api/seasons/leaderboard", (ServerRegistryService registry) =>
     Results.Ok(registry.GetSeasonalLeaderboard()));
 
-app.MapPost("/api/backups/solo", async (CloudBackupDto backup, CloudBackupService backups, CancellationToken ct) =>
+app.MapPost("/api/backups/solo", async (CloudBackupDto backup, ClaimsPrincipal user, CloudBackupService backups, CancellationToken ct) =>
 {
+    // The owner of a backup is always the authenticated user, never a value sent by the client.
+    string? userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value;
+    if (string.IsNullOrEmpty(userId)) return Results.Unauthorized();
+    backup.UserId = userId;
+
     bool ok = await backups.SaveBackupAsync(backup, ct);
     return ok ? Results.Ok(new { Success = true }) : Results.BadRequest(new { Success = false });
-});
+}).RequireAuthorization();
 
 app.Map("/ws/game/{serverId}", async (HttpContext ctx, string serverId, ServerRegistryService registry) =>
 {
@@ -123,6 +129,8 @@ app.Map("/ws/game/{serverId}", async (HttpContext ctx, string serverId, ServerRe
     }
 
     byte[] buffer = new byte[8192];
+    using var message = new MemoryStream();
+    const int maxMessageBytes = 64 * 1024;
     try
     {
         while (socket.State == WebSocketState.Open && !ctx.RequestAborted.IsCancellationRequested)
@@ -130,22 +138,28 @@ app.Map("/ws/game/{serverId}", async (HttpContext ctx, string serverId, ServerRe
             var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), ctx.RequestAborted);
             if (result.MessageType == WebSocketMessageType.Close) break;
 
-            if (result.Count > 0 && result.MessageType == WebSocketMessageType.Text)
+            if (result.MessageType != WebSocketMessageType.Text) continue;
+
+            // A message can arrive in several frames.
+            message.Write(buffer, 0, result.Count);
+            if (message.Length > maxMessageBytes) break;
+            if (!result.EndOfMessage) continue;
+
+            string json = Encoding.UTF8.GetString(message.ToArray());
+            message.SetLength(0);
+            try
             {
-                string json = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                try
-                {
-                    var cmd = JsonSerializer.Deserialize<ActionCommandDto>(json, wireJson);
-                    if (cmd != null) server.ApplyCommand(playerId, cmd);
-                }
-                catch { }
+                var cmd = JsonSerializer.Deserialize<ActionCommandDto>(json, wireJson);
+                if (cmd != null) server.ApplyCommand(playerId, cmd);
             }
+            catch (JsonException) { }
         }
     }
     catch (OperationCanceledException) { }
+    catch (WebSocketException) { }
     finally
     {
-        server.RemoveClient(playerId);
+        server.RemoveClient(client);
     }
 });
 

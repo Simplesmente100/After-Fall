@@ -66,6 +66,7 @@ Este repositório contém a fundação completa do projeto Unity 6 LTS + URP e o
 
 ## Documentação do Projeto
 
+- [Roadmap e checklist de validação](Docs/ROADMAP.md)
 - [Análise de Viabilidade Técnica e Ambiente](Docs/TECHNICAL_FEASIBILITY.md)
 - [Arquitetura Modular e Roadmap](Docs/ARCHITECTURE.md)
 - [Relatório da Etapa 0 + Etapa 1](Docs/STAGE1_REPORT.md)

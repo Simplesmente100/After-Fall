@@ -20,6 +20,8 @@
 ExportedObj/
 .consulo/
 *.csproj
+!Backend/**/*.csproj
+.env
 *.unityproj
 *.sln
 *.suo

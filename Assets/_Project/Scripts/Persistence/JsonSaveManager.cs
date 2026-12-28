@@ -15,7 +15,10 @@ namespace Afterfall.Persistence
 
         public string SaveFilePath => Path.Combine(Application.persistentDataPath, saveFileName);
 
-        public bool HasSaveFile() => File.Exists(SaveFilePath);
+        private string BackupPath => SaveFilePath + ".bak";
+        private string TempPath => SaveFilePath + ".tmp";
+
+        public bool HasSaveFile() => File.Exists(SaveFilePath) || File.Exists(BackupPath);
 
         public bool Save(SaveData data)
         {
@@ -32,7 +35,14 @@ namespace Afterfall.Persistence
                 {
                     Directory.CreateDirectory(dir);
                 }
-                File.WriteAllText(SaveFilePath, json);
+                // Write to a temporary file first so a crash cannot leave a half-written save.
+                File.WriteAllText(TempPath, json);
+                if (File.Exists(SaveFilePath))
+                {
+                    File.Copy(SaveFilePath, BackupPath, true);
+                    File.Delete(SaveFilePath);
+                }
+                File.Move(TempPath, SaveFilePath);
                 EventBus.Publish(new GameSavedEvent(SaveFilePath, true));
                 return true;
             }
@@ -46,13 +56,33 @@ namespace Afterfall.Persistence
 
         public bool TryLoad(out SaveData data)
         {
+            if (TryRead(SaveFilePath, out data)) return true;
+
+            if (File.Exists(SaveFilePath))
+            {
+                // Keep the unreadable file for recovery and stop it from replacing the good backup.
+                try
+                {
+                    File.Copy(SaveFilePath, SaveFilePath + ".corrupt", true);
+                    File.Delete(SaveFilePath);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"[Afterfall] Failed to set corrupt save aside: {ex.Message}");
+                }
+            }
+
+            return TryRead(BackupPath, out data);
+        }
+
+        private static bool TryRead(string path, out SaveData data)
+        {
             data = null;
-            if (!HasSaveFile()) return false;
+            if (!File.Exists(path)) return false;
 
             try
             {
-                string json = File.ReadAllText(SaveFilePath);
-                data = JsonUtility.FromJson<SaveData>(json);
+                data = JsonUtility.FromJson<SaveData>(File.ReadAllText(path));
                 return data != null;
             }
             catch (Exception ex)
@@ -62,9 +92,28 @@ namespace Afterfall.Persistence
             }
         }
 
+        /// <summary>Sets the current world aside (kept as .old) so that a new game starts clean.</summary>
+        public bool ArchiveSave()
+        {
+            try
+            {
+                string source = File.Exists(SaveFilePath) ? SaveFilePath : BackupPath;
+                if (File.Exists(source)) File.Copy(source, SaveFilePath + ".old", true);
+                DeleteSave();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[Afterfall] Failed to archive save: {ex.Message}");
+                return false;
+            }
+        }
+
         public void DeleteSave()
         {
-            if (HasSaveFile()) File.Delete(SaveFilePath);
+            if (File.Exists(SaveFilePath)) File.Delete(SaveFilePath);
+            if (File.Exists(BackupPath)) File.Delete(BackupPath);
+            if (File.Exists(TempPath)) File.Delete(TempPath);
         }
     }
 }

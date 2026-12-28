@@ -231,12 +231,42 @@ namespace Afterfall.Building
             _ghostObject.transform.rotation = Quaternion.Euler(0f, _currentYaw, 0f);
 
             bool hasMaterials = CanAfford(_selectedPiece);
-            _isCurrentPlacementValid = hasMaterials;
+            _isCurrentPlacementValid = hasMaterials && !IsSpotOccupied(target);
 
             if (_ghostObject.TryGetComponent<Renderer>(out var r))
             {
                 r.sharedMaterial = _isCurrentPlacementValid ? _ghostValidMat : _ghostInvalidMat;
             }
+        }
+
+        private readonly Collider[] _overlapBuffer = new Collider[16];
+
+        private bool IsSpotOccupied(Vector3 basePosition)
+        {
+            // The same piece cannot be stacked on itself.
+            var placed = _model.PlacedBuildings;
+            for (int i = 0; i < placed.Count; i++)
+            {
+                var r = placed[i];
+                if (r.PieceId != _selectedPiece.pieceId) continue;
+                var other = new Vector3(r.Position.X, r.Position.Y, r.Position.Z);
+                if ((other - basePosition).sqrMagnitude < 0.25f && Mathf.Abs(Mathf.DeltaAngle(r.Yaw, _currentYaw)) < 1f)
+                    return true;
+            }
+
+            // Solid world objects (trees, rocks, crates, vehicles, NPCs) block the spot; built pieces may touch.
+            Vector3 half = _selectedPiece.dimensions * 0.4f;
+            Vector3 center = basePosition + _selectedPiece.visualOffset + Vector3.up * 0.2f;
+            int hits = Physics.OverlapBoxNonAlloc(center, half, _overlapBuffer,
+                Quaternion.Euler(0f, _currentYaw, 0f), ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hits; i++)
+            {
+                var col = _overlapBuffer[i];
+                if (col.gameObject == _ghostObject || col.transform.IsChildOf(transform)) continue;
+                if (col.GetComponentInParent<BuildablePiece>() != null) continue;
+                if (col.GetComponentInParent<Afterfall.Resources.IInteractable>() != null) return true;
+            }
+            return false;
         }
 
         private void SpawnStructureVisual(BuildingPieceDefinitionSO def, PlacedBuildingRecord record)

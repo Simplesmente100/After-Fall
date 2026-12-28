@@ -34,7 +34,7 @@ namespace Afterfall.Tests
             var restored = JsonUtility.FromJson<SaveData>(json);
 
             Assert.IsNotNull(restored);
-            Assert.AreEqual(3, restored.SchemaVersion);
+            Assert.AreEqual(original.SchemaVersion, restored.SchemaVersion);
             Assert.AreEqual(1, restored.Buildings.Count);
             Assert.AreEqual(1, restored.CropPlots.Count);
             Assert.AreEqual(1, restored.PowerNodes.Count);

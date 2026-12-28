@@ -2,7 +2,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using Afterfall.Bootstrap;
 using Afterfall.Core;
-using Afterfall.Multiplayer;
 using Afterfall.Player;
 using Afterfall.Survival;
 
@@ -55,12 +54,7 @@ namespace Afterfall.UI
         private void Awake()
         {
             if (continueButton != null) continueButton.onClick.AddListener(EnterWorld);
-            if (newSoloButton != null) newSoloButton.onClick.AddListener(() =>
-            {
-                if (ServiceLocator.TryGet<MultiplayerSessionController>(out var mp))
-                    mp.SwitchMode(GameMode.SoloLastSurvivor);
-                EnterWorld();
-            });
+            if (newSoloButton != null) newSoloButton.onClick.AddListener(OnNewGameClicked);
             if (multiplayerButton != null) multiplayerButton.onClick.AddListener(() =>
             {
                 EnterWorld();
@@ -82,14 +76,38 @@ namespace Afterfall.UI
             if (quitButton != null) quitButton.onClick.AddListener(QuitApplication);
         }
 
+        private bool _confirmingNewGame;
+
         private void Start()
         {
-            ShowMenu();
+            if (GameManager.ConsumeSkipMainMenu()) EnterWorld();
+            else ShowMenu();
+        }
+
+        // Two taps are required when a save exists, so a world is not replaced by accident.
+        private void OnNewGameClicked()
+        {
+            if (gameManager == null) return;
+            if (gameManager.HasExistingSave() && !_confirmingNewGame)
+            {
+                _confirmingNewGame = true;
+                SetNewGameLabel("APAGAR MUNDO? TOQUE DE NOVO");
+                return;
+            }
+            gameManager.StartNewGame();
+        }
+
+        private void SetNewGameLabel(string text)
+        {
+            var label = newSoloButton != null ? newSoloButton.GetComponentInChildren<Text>() : null;
+            if (label != null) label.text = text;
         }
 
         public void ShowMenu()
         {
             if (menuRoot != null) menuRoot.SetActive(true);
+            _confirmingNewGame = false;
+            SetNewGameLabel("NOVO JOGO — SOLO");
             if (continueButton != null && gameManager != null)
                 continueButton.interactable = gameManager.HasExistingSave();
             if (survivalController != null) survivalController.IsPaused = true;

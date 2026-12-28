@@ -1,6 +1,12 @@
 using UnityEngine;
 using UnityEngine.UI;
+#if AFTERFALL_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 using Afterfall.Bootstrap;
+using Afterfall.Core;
+using Afterfall.Multiplayer;
+using Afterfall.Survival;
 using Afterfall.Player;
 using Afterfall.Vehicles;
 
@@ -154,6 +160,86 @@ namespace Afterfall.UI
             if (presetLowButton != null && graphicsSettingsUI != null) presetLowButton.onClick.AddListener(graphicsSettingsUI.SetLow);
             if (presetMediumButton != null && graphicsSettingsUI != null) presetMediumButton.onClick.AddListener(graphicsSettingsUI.SetMedium);
             if (presetHighButton != null && graphicsSettingsUI != null) presetHighButton.onClick.AddListener(graphicsSettingsUI.SetHigh);
+        }
+
+        private MainMenuUI _mainMenu;
+
+        private void Start()
+        {
+            _mainMenu = FindFirstObjectByType<MainMenuUI>();
+        }
+
+        // Single place that decides, every frame, whether input is blocked and whether the world is paused.
+        private void Update()
+        {
+            if (BackPressed()) HandleBack();
+
+            bool menuOpen =
+                (_mainMenu != null && _mainMenu.IsOpen) ||
+                (pauseMenuUI != null && pauseMenuUI.IsOpen) ||
+                (graphicsSettingsUI != null && graphicsSettingsUI.IsOpen) ||
+                (cosmeticStoreUI != null && cosmeticStoreUI.IsOpen) ||
+                (multiplayerUI != null && multiplayerUI.IsOpen);
+
+            // An online world keeps running while a menu is open.
+            bool solo = !ServiceLocator.TryGet<MultiplayerSessionController>(out var session) ||
+                        session.ActiveMode == GameMode.SoloLastSurvivor;
+            bool pauseWorld = menuOpen && solo;
+
+            Time.timeScale = pauseWorld ? 0f : 1f;
+            bool isDead = false;
+            if (ServiceLocator.TryGet<SurvivalController>(out var survival))
+            {
+                survival.IsPaused = pauseWorld;
+                isDead = survival.Model.IsDead;
+            }
+
+            if (inputState != null)
+            {
+                bool blocked = menuOpen || isDead ||
+                    (inventoryUI != null && inventoryUI.IsOpen) ||
+                    (craftingUI != null && craftingUI.IsOpen) ||
+                    (techTreeUI != null && techTreeUI.IsOpen) ||
+                    (tradeUI != null && tradeUI.IsOpen);
+                if (blocked != inputState.IsModalBlocked) inputState.SetModalBlocked(blocked);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            Time.timeScale = 1f;
+        }
+
+        // Android's back button is reported as Escape.
+        private static bool BackPressed()
+        {
+#if AFTERFALL_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
+            return Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            return Input.GetKeyDown(KeyCode.Escape);
+#else
+            return false;
+#endif
+        }
+
+        private void HandleBack()
+        {
+            if (_mainMenu != null && _mainMenu.IsOpen) return;
+            if (ServiceLocator.TryGet<SurvivalController>(out var survival) && survival.Model.IsDead) return;
+
+            bool anyOpen =
+                (inventoryUI != null && inventoryUI.IsOpen) ||
+                (craftingUI != null && craftingUI.IsOpen) ||
+                (buildingUI != null && buildingUI.IsOpen) ||
+                (techTreeUI != null && techTreeUI.IsOpen) ||
+                (tradeUI != null && tradeUI.IsOpen) ||
+                (multiplayerUI != null && multiplayerUI.IsOpen) ||
+                (cosmeticStoreUI != null && cosmeticStoreUI.IsOpen) ||
+                (pauseMenuUI != null && pauseMenuUI.IsOpen) ||
+                (graphicsSettingsUI != null && graphicsSettingsUI.IsOpen);
+
+            if (anyOpen) CloseOtherPanels();
+            else if (pauseMenuUI != null) pauseMenuUI.TogglePanel();
         }
 
         private void CloseOtherPanels(

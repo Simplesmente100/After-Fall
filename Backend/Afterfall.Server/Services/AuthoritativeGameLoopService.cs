@@ -46,7 +46,10 @@ public sealed class AuthoritativeGameLoopService : BackgroundService
 
                     try
                     {
-                        await client.SendLock.WaitAsync(stoppingToken);
+                        // A slow or stuck client must not stall the tick for everyone else.
+                        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                        timeout.CancelAfter(TimeSpan.FromMilliseconds(250));
+                        await client.SendLock.WaitAsync(timeout.Token);
                         try
                         {
                             if (client.Socket.State == WebSocketState.Open)
@@ -55,7 +58,7 @@ public sealed class AuthoritativeGameLoopService : BackgroundService
                                     new ArraySegment<byte>(payload),
                                     WebSocketMessageType.Text,
                                     true,
-                                    stoppingToken);
+                                    timeout.Token);
                             }
                         }
                         finally
@@ -65,7 +68,8 @@ public sealed class AuthoritativeGameLoopService : BackgroundService
                     }
                     catch
                     {
-                        server.RemoveClient(client.PlayerId);
+                        server.RemoveClient(client);
+                        client.Socket.Abort();
                     }
                 }
             }

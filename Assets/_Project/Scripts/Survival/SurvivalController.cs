@@ -110,6 +110,7 @@ namespace Afterfall.Survival
         public void ApplyDamage(float amount, string cause)
         {
             EnsureInitialized();
+            if (IsPaused) return;
             _model.ApplyDamage(amount, cause);
             BroadcastSnapshot();
         }

@@ -65,26 +65,16 @@ namespace Afterfall.Editor
             else
                 issues.Add($"{missingScripts} componente(s) com Missing Script detectado(s) na cena!");
 
-            string summary = $"PASSARAM ({passed.Count}):
-• " + string.Join("
-• ", passed);
+            string summary = $"PASSARAM ({passed.Count}):\n• " + string.Join("\n• ", passed);
             if (issues.Count > 0)
             {
-                summary += $"
-
-PENDÊNCIAS ({issues.Count}):
-• " + string.Join("
-• ", issues);
-                Debug.LogWarning("[Afterfall Validator]
-" + summary);
+                summary += $"\n\nPENDÊNCIAS ({issues.Count}):\n• " + string.Join("\n• ", issues);
+                Debug.LogWarning("[Afterfall Validator]\n" + summary);
             }
             else
             {
-                summary += "
-
-Projeto 100% pronto para Build Android APK / AAB!";
-                Debug.Log("[Afterfall Validator]
-" + summary);
+                summary += "\n\nProjeto 100% pronto para Build Android APK / AAB!";
+                Debug.Log("[Afterfall Validator]\n" + summary);
             }
 
             EditorUtility.DisplayDialog("AFTERFALL — Validação Pré-Build v1.0", summary, "OK");

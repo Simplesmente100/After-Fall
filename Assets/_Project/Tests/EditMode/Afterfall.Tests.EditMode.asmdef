@@ -3,7 +3,9 @@
   "rootNamespace": "Afterfall.Tests",
   "references": [
     "Afterfall.Core",
-    "Afterfall.Runtime"
+    "Afterfall.Runtime",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
   ],
   "includePlatforms": [
     "Editor"

@@ -177,6 +177,12 @@ namespace Afterfall.Multiplayer
                 return;
             }
 
+            if (string.IsNullOrEmpty(_accessToken))
+            {
+                onComplete?.Invoke(false, "Backup em nuvem exige login (ainda não disponível).");
+                return;
+            }
+
             string url = apiBaseUrl.TrimEnd('/') + "/api/backups/solo";
             byte[] body = Encoding.UTF8.GetBytes(JsonUtility.ToJson(backup));
             var req = new UnityWebRequest(url, "POST")
@@ -271,14 +277,19 @@ namespace Afterfall.Multiplayer
         private async Task PumpIncomingAsync(ClientWebSocket ws, CancellationToken token)
         {
             byte[] buffer = new byte[16384];
+            var message = new System.IO.MemoryStream();
             while (ws.State == WebSocketState.Open && !token.IsCancellationRequested)
             {
                 var result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), token);
                 if (result.MessageType == WebSocketMessageType.Close) break;
 
-                if (result.Count > 0 && result.MessageType == WebSocketMessageType.Text)
+                if (result.MessageType == WebSocketMessageType.Text)
                 {
-                    string json = Encoding.UTF8.GetString(buffer, 0, result.Count);
+                    // A snapshot can arrive in several frames.
+                    message.Write(buffer, 0, result.Count);
+                    if (!result.EndOfMessage) continue;
+                    string json = Encoding.UTF8.GetString(message.ToArray());
+                    message.SetLength(0);
                     try
                     {
                         var snapshot = JsonUtility.FromJson<WorldStateSnapshotDto>(json);

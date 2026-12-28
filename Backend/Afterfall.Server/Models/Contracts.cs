@@ -71,6 +71,7 @@ public sealed class WorldStateSnapshotDto
     public long ServerUtcTicks;
     public int ConnectedPlayerCount;
     public List<PlayerSnapshotDto> Players = new();
+    public float SelfDamageTotal; // PvP damage taken by the receiving player on this connection
 }
 
 public sealed class ActionCommandDto
@@ -109,6 +110,8 @@ public sealed class ConnectedClient
     public required WebSocket Socket { get; init; }
     public PlayerSnapshotDto Snapshot { get; } = new();
     public readonly SemaphoreSlim SendLock = new(1, 1);
+    public float DamageTaken;
+    public long LastAttackUtcMs;
 }
 
 /// <summary>
@@ -162,9 +165,10 @@ public sealed class ServerInstance
         return true;
     }
 
-    public void RemoveClient(string playerId)
+    // Removes only this connection, so an old socket closing cannot drop a newer one with the same id.
+    public void RemoveClient(ConnectedClient client)
     {
-        Clients.TryRemove(playerId, out _);
+        Clients.TryRemove(new KeyValuePair<string, ConnectedClient>(client.PlayerId, client));
     }
 
     public void ApplyCommand(string playerId, ActionCommandDto cmd)
@@ -219,7 +223,16 @@ public sealed class ServerInstance
                     client.Snapshot.AllianceId == target.Snapshot.AllianceId)
                     return;
 
+                if (client.Snapshot.IsDead || target.Snapshot.IsDead) return;
+                if (nowMs - client.LastAttackUtcMs < 450) return;
+
+                float ax = target.Snapshot.Position.X - client.Snapshot.Position.X;
+                float az = target.Snapshot.Position.Z - client.Snapshot.Position.Z;
+                if (ax * ax + az * az > 7f * 7f) return;
+                client.LastAttackUtcMs = nowMs;
+
                 float dmg = Math.Clamp(cmd.Value, 0f, 65f);
+                target.DamageTaken += dmg;
                 target.Snapshot.Health = Math.Max(0f, target.Snapshot.Health - dmg);
                 target.Snapshot.IsDead = target.Snapshot.Health <= 0f;
                 break;
@@ -252,7 +265,8 @@ public sealed class ServerInstance
             ServerTick = CurrentTick,
             ServerUtcTicks = DateTime.UtcNow.Ticks,
             ConnectedPlayerCount = Clients.Count,
-            Players = nearby
+            Players = nearby,
+            SelfDamageTotal = observer.DamageTaken
         };
     }
 }

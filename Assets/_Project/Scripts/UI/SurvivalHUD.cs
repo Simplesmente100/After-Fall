@@ -116,7 +116,7 @@ namespace Afterfall.UI
         {
             if (_notificationTimer > 0f)
             {
-                _notificationTimer -= Time.deltaTime;
+                _notificationTimer -= Time.unscaledDeltaTime;
                 if (_notificationTimer <= 0f && notificationText != null)
                 {
                     notificationText.text = string.Empty;

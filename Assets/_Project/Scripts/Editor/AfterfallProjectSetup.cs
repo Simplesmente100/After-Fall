@@ -29,7 +29,7 @@ namespace Afterfall.Editor
             PlayerSettings.productName = "AFTERFALL";
             PlayerSettings.bundleVersion = "0.1.0-prototype";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.afterfall.survival");
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.allowedAutorotateToPortrait = false;
@@ -40,7 +40,8 @@ namespace Afterfall.Editor
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-            PlayerSettings.Android.bundleVersionCode = 1;
+            // Local test servers use plain HTTP; release builds still require HTTPS.
+            PlayerSettings.insecureHttpOption = InsecureHttpOption.DevelopmentOnly;
             EditorUserBuildSettings.buildAppBundle = false;
 
             // Graphics & URP Mobile setup

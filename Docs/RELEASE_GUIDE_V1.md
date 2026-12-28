@@ -22,7 +22,7 @@ No menu superior do Unity Editor:
 1. **`Afterfall > 1. Create Prototype Assets & Configure Android URP`**  
    Configura o URP mobile, define Android **IL2CPP + ARM64 + Landscape + API 24+** e gera todos os ScriptableObjects de itens, receitas e construções.
 2. **`Afterfall > 2. Generate Playable Prototype Scene & Assets`**  
-   Gera e registra a cena completa v1.0 (`Assets/_Project/Scenes/Afterfall_Prototype.unity`) com todos os sistemas das Etapas 1 a 5 conectados.
+   Gera e registra a cena completa v1.0 (`Assets/_Project/Scenes/Prototype_Sandbox.unity`) com todos os sistemas das Etapas 1 a 5 conectados.
 3. **`Afterfall > 0. Validate Project Health (Pre-Build)`**  
    Confirma URP, Android IL2CPP/ARM64, cena em Build Settings e **0 Missing Scripts**.
 
@@ -47,6 +47,7 @@ No menu superior do Unity Editor:
 ## Passo 5 — *(Opcional)* Rodar o Servidor Dedicado Multiplayer
 ```bash
 cd Backend
+cp .env.example .env   # edite os valores antes de subir
 docker compose up --build
 ```
 Verifique se o servidor está online:
