@@ -394,7 +394,7 @@ namespace Afterfall.Editor
             AssetDatabase.Refresh();
 
             Debug.Log($"[Afterfall] Playable Stage 5 v1.0 Release Scene generated at {PrototypeScenePath}");
-            EditorUtility.DisplayDialog(
+            if (!Application.isBatchMode) EditorUtility.DisplayDialog(
                 "AFTERFALL v1.0 — Cena Completa Gerada",
                 "Cena jogável 3D completa (Etapas 1 + 2 + 3: Energia Elétrica, Árvore Tecnológica, Veículos, NPCs/Comércio, Eventos Mundiais e Biomas Procedurais) gerada com sucesso!\n\n" +
                 "• Play no Editor: WASD + Mouse Direito + E (Interagir/Dirigir/Negociar) + F (Atacar)\n" +

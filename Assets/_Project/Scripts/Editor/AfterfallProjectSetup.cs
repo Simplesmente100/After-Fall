@@ -51,7 +51,7 @@ namespace Afterfall.Editor
             AssetDatabase.Refresh();
 
             Debug.Log("[Afterfall] Project & URP configured for Android (Landscape, IL2CPP, ARM64, API 24+).");
-            EditorUtility.DisplayDialog(
+            if (!Application.isBatchMode) EditorUtility.DisplayDialog(
                 "AFTERFALL — Configuração Concluída",
                 "Projeto configurado para Unity 6 LTS + URP + Android (Landscape, IL2CPP, ARM64, API 24+).\n\n" +
                 "Próximo passo: execute 'Afterfall > 2. Generate Playable Prototype Scene & Assets'.",
