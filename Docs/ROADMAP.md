@@ -3,7 +3,11 @@
 Atualizado em 27/12/2026. Uma fase só termina quando os critérios de aceite forem cumpridos em aparelho Android real.
 
 ## Estado atual
-Correções aplicadas e revisadas **apenas por leitura do código**. Nada foi compilado nem testado ainda: a Fase 0 é obrigatória.
+Verificado em 28/12/2026 com .NET SDK 8 (fora do Unity):
+- `Core` compila (C# 9) e 28 dos 29 testes passam. `SaveDataTests` depende do Unity e não foi executado.
+- Servidor compila usando substitutos para JwtBearer/Npgsql; `AuthService` e `CloudBackupService` ficaram de fora.
+
+Scripts que dependem do Unity **não foram compilados**: a Fase 0 é obrigatória.
 
 ## Fase 0 — Compilar e validar (agora)
 - [ ] Instalar o Unity 6000.0.x mais recente (mínimo 6000.0.58f2, por causa da CVE-2025-59489) com Android Build Support e SDK 36.

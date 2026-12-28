@@ -82,7 +82,7 @@ namespace Afterfall.Tests.EditMode
                 new PlayerSnapshotDto { PlayerId = "far", Position = new Vector3Dto(250, 0, 250) }
             };
 
-            var nearby = ProximityInterestManager.FilterNearbyPlayers(new Vector3Dto(0, 0, 0), "self", players, 85f);
+            var nearby = ProximityInterestManager.FilterNearbyPlayers(new Vector3Dto(0, 0, 0), players, "self", 85f);
             Assert.AreEqual(1, nearby.Count);
             Assert.AreEqual("near", nearby[0].PlayerId);
         }
